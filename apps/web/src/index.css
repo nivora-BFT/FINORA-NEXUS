@@ -1,0 +1,141 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Finora Design System ── */
+
+@layer base {
+  :root {
+    --finora-emerald: #10b981;
+    --finora-turquoise: #06b6d4;
+    --finora-blue: #3b82f6;
+    --finora-violet: #8b5cf6;
+    --finora-gold: #f59e0b;
+    --finora-navy: #0f172a;
+    --finora-navy-light: #1e293b;
+    --finora-panel: rgba(255, 255, 255, 0.75);
+    --finora-line: rgba(226, 232, 240, 0.8);
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900;
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  /* Glassmorphism card */
+  .glass-card {
+    @apply rounded-2xl border border-white/20 shadow-glass;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0.7) 100%
+    );
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .glass-card-dark {
+    @apply rounded-2xl border border-white/10 shadow-glass;
+    background: linear-gradient(
+      135deg,
+      rgba(15, 23, 42, 0.9) 0%,
+      rgba(30, 41, 59, 0.85) 100%
+    );
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: white;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(
+      135deg,
+      #10b981 0%,
+      #06b6d4 30%,
+      #3b82f6 60%,
+      #8b5cf6 100%
+    );
+  }
+
+  /* Premium button */
+  .btn-primary {
+    @apply rounded-xl px-5 py-2.5 font-semibold text-white transition-all duration-200;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+  }
+  .btn-primary:hover {
+    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    @apply rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 transition-all duration-200;
+  }
+  .btn-secondary:hover {
+    @apply border-gray-300 bg-gray-50;
+  }
+
+  /* Sidebar navigation */
+  .nav-item {
+    @apply flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-400 transition-all duration-200 cursor-pointer;
+  }
+  .nav-item:hover {
+    @apply bg-white/10 text-white;
+  }
+  .nav-item.active {
+    @apply bg-white/15 text-white;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+  }
+
+  /* Stat value animation */
+  .stat-value {
+    @apply text-2xl font-extrabold tracking-tight;
+    letter-spacing: -0.025em;
+  }
+
+  /* Progress bar */
+  .progress-track {
+    @apply h-2 w-full overflow-hidden rounded-full bg-gray-100;
+  }
+  .progress-fill {
+    @apply h-full rounded-full transition-all duration-700 ease-out;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-gray-300;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400;
+  }
+}
+
+/* Inter font weight fine-tuning */
+@supports (font-variation-settings: normal) {
+  html {
+    font-family: "Inter var", "Inter", sans-serif;
+  }
+}

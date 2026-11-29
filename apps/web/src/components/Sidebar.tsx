@@ -1,0 +1,85 @@
+import { useState } from "react";
+
+const NAV_SECTIONS = [
+  {
+    label: "MAIN",
+    items: [
+      { id: "dashboard", icon: "📊", label: "Dashboard", active: true },
+      { id: "portfolio", icon: "💼", label: "Portfolio" },
+      { id: "markets", icon: "📈", label: "Markets" },
+      { id: "paper-trade", icon: "📝", label: "Paper Trading" },
+    ],
+  },
+  {
+    label: "WEALTH",
+    items: [
+      { id: "goals", icon: "🎯", label: "Financial Goals" },
+      { id: "allocation", icon: "🧩", label: "Asset Allocation" },
+      { id: "tax", icon: "🏛️", label: "Tax Planning" },
+    ],
+  },
+  {
+    label: "AI & TOOLS",
+    items: [
+      { id: "ai-agent", icon: "🤖", label: "AI Wealth Agent" },
+      { id: "risk", icon: "🛡️", label: "Risk Analysis" },
+      { id: "reports", icon: "📋", label: "Reports" },
+    ],
+  },
+];
+
+export function Sidebar() {
+  const [activeId, setActiveId] = useState("dashboard");
+
+  return (
+    <aside className="hidden lg:flex w-[260px] flex-col bg-gradient-sidebar flex-shrink-0 overflow-y-auto">
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-6 py-6">
+        <img
+          src="/assets/finora-emblem.png"
+          alt="Finora"
+          className="w-9 h-9 rounded-xl"
+        />
+        <span className="text-white text-xl font-extrabold tracking-tight">
+          Finora
+        </span>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 px-4 pb-6 space-y-6">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.label}>
+            <p className="px-4 pb-2 text-[10px] font-bold tracking-[1.5px] text-gray-500 uppercase">
+              {section.label}
+            </p>
+            <div className="space-y-0.5">
+              {section.items.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveId(item.id)}
+                  className={`nav-item w-full ${activeId === item.id ? "active" : ""}`}
+                >
+                  <span className="text-base">{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Profile */}
+      <div className="border-t border-white/10 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-finora-blue to-finora-violet flex items-center justify-center text-white font-bold text-sm">
+            N
+          </div>
+          <div>
+            <p className="text-white text-sm font-semibold">Nivas B</p>
+            <p className="text-gray-500 text-[11px]">Premium Plan</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
