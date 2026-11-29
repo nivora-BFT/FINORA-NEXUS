@@ -28,11 +28,15 @@ const NAV_SECTIONS = [
   },
 ];
 
-export function Sidebar() {
+export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const [activeId, setActiveId] = useState("dashboard");
 
   return (
-    <aside className="hidden lg:flex w-[260px] flex-col bg-gradient-sidebar flex-shrink-0 overflow-y-auto">
+    <aside
+      className={`${
+        mobile ? "flex h-full" : "hidden lg:flex"
+      } w-[260px] flex-col bg-gradient-sidebar flex-shrink-0 overflow-y-auto`}
+    >
       {/* Brand */}
       <div className="flex items-center gap-3 px-6 py-6">
         <img

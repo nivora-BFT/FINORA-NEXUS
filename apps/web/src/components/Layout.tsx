@@ -19,7 +19,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             className="w-[260px] h-full"
             onClick={(e) => e.stopPropagation()}
           >
-            <Sidebar />
+            <Sidebar mobile />
           </div>
         </div>
       )}

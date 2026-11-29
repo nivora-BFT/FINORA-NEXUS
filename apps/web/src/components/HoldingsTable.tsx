@@ -23,7 +23,7 @@ const HOLDINGS = [
     type: "Bonds",
     value: "₹5.00L",
     change: "0.00%",
-    changeType: "neutral" as const,
+    changeType: "neutral" as "positive" | "negative" | "neutral",
     icon: "📊",
   },
   {
