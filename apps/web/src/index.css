@@ -98,13 +98,41 @@
   /* Primary Finora Glass Card (adapts automatically to Dark & Light themes) */
   .glass-card,
   .finora-card {
-    border-radius: 1rem;
+    position: relative;
+    border-radius: 1.125rem;
     border: 1px solid var(--border-subtle);
     background: var(--bg-surface);
     box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     color: var(--text-primary);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  }
+
+  .glass-card:hover,
+  .finora-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card), var(--shadow-glow-cyan);
+  }
+
+  .finora-telemetry-grid {
+    background-image:
+      linear-gradient(to right, rgba(0, 201, 245, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 201, 245, 0.04) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  html.light .finora-telemetry-grid {
+    background-image:
+      linear-gradient(to right, rgba(7, 87, 200, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(7, 87, 200, 0.04) 1px, transparent 1px);
+  }
+
+  .finora-data-line {
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, #0757C8 25%, #00C9F5 55%, #F5B928 80%, transparent 100%);
+    background-size: 200% 100%;
+    animation: gradientShift 6s ease infinite;
   }
 
   .glass-card-dark {
@@ -240,7 +268,37 @@
 /* ── Finora Living Robot Animations ── */
 @keyframes robotBob {
   0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-7px) rotate(1deg); }
+  50% { transform: translateY(-6px) rotate(1.2deg); }
+}
+
+@keyframes robotPeekIdle {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  35% { transform: translate3d(-2px, -4px, 0) rotate(-1.4deg); }
+  70% { transform: translate3d(0px, 2px, 0) rotate(0.8deg); }
+}
+
+@keyframes robotPeekInLeft {
+  0% { opacity: 0; transform: translate3d(58px, 8px, 0) scale(0.92); }
+  65% { opacity: 1; transform: translate3d(-4px, -2px, 0) scale(1.02); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes robotPeekInRight {
+  0% { opacity: 0; transform: translate3d(-58px, 8px, 0) scale(0.92); }
+  65% { opacity: 1; transform: translate3d(4px, -2px, 0) scale(1.02); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes robotHideLeft {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  25% { opacity: 1; transform: translate3d(-6px, -4px, 0) rotate(-4deg) scale(1.03); }
+  100% { opacity: 0; transform: translate3d(68px, 10px, 0) scale(0.86); }
+}
+
+@keyframes robotHideRight {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  25% { opacity: 1; transform: translate3d(6px, -4px, 0) rotate(4deg) scale(1.03); }
+  100% { opacity: 0; transform: translate3d(-68px, 10px, 0) scale(0.86); }
 }
 
 @keyframes robotPulseRing {
@@ -249,12 +307,34 @@
 }
 
 @keyframes robotEntrance {
-  from { opacity: 0; transform: scale(0.82) translateY(14px); }
+  from { opacity: 0; transform: scale(0.86) translateY(12px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .finora-robot-bob {
   animation: robotBob 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.finora-robot-peek-idle {
+  animation: robotPeekIdle 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.finora-robot-peek-in-left {
+  animation: robotPeekInLeft 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.finora-robot-peek-in-right {
+  animation: robotPeekInRight 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.finora-robot-hide-left {
+  animation: robotHideLeft 0.42s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.finora-robot-hide-right {
+  animation: robotHideRight 0.42s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .finora-robot-ring {

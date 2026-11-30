@@ -6,20 +6,31 @@ import {
 import { ContextualExplanationCard } from "./ContextualExplanationCard";
 import { RobotAssistantPanel } from "./RobotAssistantPanel";
 import { RobotLauncher } from "./RobotLauncher";
-import { ROBOT_SPRITE_MAP } from "./robotAssets";
+import { ROBOT_SPRITE_MAP, type RobotSpriteKey } from "./robotAssets";
+import { useRobotStateMachine } from "./useRobotStateMachine";
 
-const HIDDEN_STORAGE_KEY = "finora-robot-hidden";
+const PANEL_STATES = new Set([
+  "PANEL_OPEN",
+  "THINKING",
+  "ANSWERING",
+  "PRESENTING",
+  "OFFLINE",
+  "ERROR",
+]);
 
 export function FinoraRobot() {
   const { pageContext } = useFinancialContext();
-  const [hidden, setHidden] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(HIDDEN_STORAGE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const [panelOpen, setPanelOpen] = useState(false);
+  const {
+    state,
+    currentAnchor,
+    viewportWidth,
+    isBlinking,
+    openPanel,
+    hideAndRelocate,
+    restoreFromMinimized,
+    setAiActivityState,
+  } = useRobotStateMachine();
+
   const [tipOpen, setTipOpen] = useState(false);
   const [expression, setExpression] = useState<RobotExpression>(
     pageContext.recommendedExpression,
@@ -30,108 +41,155 @@ export function FinoraRobot() {
     setTipOpen(false);
   }, [pageContext.route, pageContext.recommendedExpression]);
 
-  const setRobotHidden = (next: boolean) => {
-    setHidden(next);
-    if (next) {
-      setPanelOpen(false);
-      setTipOpen(false);
-    }
-    try {
-      window.localStorage.setItem(HIDDEN_STORAGE_KEY, next ? "1" : "0");
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  if (hidden) {
-    return <RobotLauncher onRestore={() => setRobotHidden(false)} />;
+  if (state === "MINIMIZED") {
+    return <RobotLauncher onRestore={restoreFromMinimized} />;
   }
 
-  const sprite = ROBOT_SPRITE_MAP[expression] ?? ROBOT_SPRITE_MAP.happy;
+  const isPanelOpen = PANEL_STATES.has(state);
 
-  return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
-      {panelOpen && (
-        <div className="pointer-events-auto">
+  if (isPanelOpen) {
+    const panelSpriteKey: RobotSpriteKey =
+      state === "THINKING"
+        ? "thinking"
+        : state === "OFFLINE" || state === "ERROR"
+          ? "surprised"
+          : state === "PRESENTING" || state === "ANSWERING"
+            ? "presenting"
+            : "peeking-left";
+    const panelSprite = ROBOT_SPRITE_MAP[panelSpriteKey];
+
+    return (
+      <div className="fixed bottom-4 right-4 z-50 flex items-end gap-0 pointer-events-none">
+        {/* Robot peeking beside the left edge of the open assistant panel */}
+        <div className="hidden sm:block relative -mr-3 mb-4 z-10 pointer-events-none select-none">
+          <img
+            src={panelSprite.src}
+            alt={`Finora AI (${panelSprite.label})`}
+            className="h-36 w-auto object-contain drop-shadow-[0_12px_24px_rgba(0,201,245,0.28)] finora-robot-peek-idle"
+          />
+        </div>
+        <div className="pointer-events-auto relative z-20">
           <RobotAssistantPanel
             pageContext={pageContext}
             expression={expression}
-            onExpressionChange={setExpression}
-            onClose={() => setPanelOpen(false)}
-            onHideRobot={() => setRobotHidden(true)}
+            onExpressionChange={(expr) => {
+              setExpression(expr);
+              if (expr === "thinking") setAiActivityState("THINKING");
+              else if (expr === "surprised") setAiActivityState("OFFLINE");
+              else if (expr === "presenting") setAiActivityState("PRESENTING");
+              else setAiActivityState("ANSWERING");
+            }}
+            onClose={() => hideAndRelocate("repeek")}
+            onHideRobot={() => hideAndRelocate("minimize")}
           />
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {!panelOpen && tipOpen && (
-        <div className="pointer-events-auto">
+  // Choose sprite & CSS animation class for current peeking anchor
+  const isRightPeek = currentAnchor.orientation === "peek-from-right";
+  const peekSpriteKey: RobotSpriteKey = isBlinking
+    ? "winking"
+    : isRightPeek
+      ? "peeking-left"
+      : "front-right";
+  const peekSprite = ROBOT_SPRITE_MAP[peekSpriteKey];
+
+  const motionClass =
+    state === "PEEKING"
+      ? isRightPeek
+        ? "finora-robot-peek-in-left"
+        : "finora-robot-peek-in-right"
+      : state === "HIDING"
+        ? isRightPeek
+          ? "finora-robot-hide-left"
+          : "finora-robot-hide-right"
+        : "finora-robot-peek-idle";
+
+  const isMobile = viewportWidth < 640;
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        ...currentAnchor.style,
+        zIndex: currentAnchor.zIndex,
+      }}
+      className="pointer-events-none select-none"
+      data-robot-state={state}
+      data-robot-anchor-id={currentAnchor.id}
+    >
+      {/* Contextual tooltip bubble */}
+      {tipOpen && state === "IDLE" && (
+        <div
+          className={`pointer-events-auto mb-2 ${
+            isRightPeek ? "mr-3 flex justify-end" : "ml-6 flex justify-start"
+          }`}
+        >
           <ContextualExplanationCard
             pageContext={pageContext}
             onOpenChat={() => {
               setTipOpen(false);
-              setPanelOpen(true);
+              openPanel();
             }}
             onDismiss={() => setTipOpen(false)}
           />
         </div>
       )}
 
-      <div className="pointer-events-auto relative flex items-center gap-2">
-        {!panelOpen && (
+      {/* Peeking Robot Sprite — no circular box, genuinely peeks from edge/panel */}
+      <div className="pointer-events-auto relative group flex items-center">
+        {/* Hover / focus controls */}
+        <div
+          className={`absolute -top-7 ${
+            isRightPeek ? "right-2" : "left-6"
+          } flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-20`}
+        >
           <button
             type="button"
-            onClick={() => setTipOpen((prev) => !prev)}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border shadow-lg transition-all hover:border-[#00C9F5]"
-            style={{
-              background: "var(--bg-surface-solid)",
-              borderColor: "rgba(0, 201, 245, 0.3)",
-              color: "var(--text-primary)",
-            }}
+            onClick={() => setTipOpen((p) => !p)}
+            title="Show page insight"
+            className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/40 shadow"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00C9F5]" />
-            {pageContext.pageTitle}
+            Tip
           </button>
-        )}
-
-        <div className="relative group">
           <button
             type="button"
-            onClick={() => setRobotHidden(true)}
+            onClick={() => hideAndRelocate("repeek")}
+            title="Peek from another panel"
+            className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#FFD86B] border border-[#F5B928]/40 shadow"
+          >
+            Move
+          </button>
+          <button
+            type="button"
+            onClick={() => hideAndRelocate("minimize")}
             aria-label="Hide Finora AI Robot"
             title="Hide Finora AI Robot"
-            className="absolute -top-1.5 -right-1.5 z-10 h-5 w-5 rounded-full bg-[#06112F] text-[#8DEEFF] border border-[#00C9F5]/40 text-[10px] font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+            className="h-5 w-5 rounded-full bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/40 text-[10px] font-bold flex items-center justify-center shadow"
           >
             ✕
           </button>
-
-          <button
-            type="button"
-            onClick={() => setPanelOpen((prev) => !prev)}
-            aria-label={
-              panelOpen
-                ? "Close Finora AI Assistant"
-                : "Open Finora AI Assistant"
-            }
-            className="relative h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-2xl p-1.5 flex items-center justify-center border transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#00C9F5]"
-            style={{
-              background:
-                "linear-gradient(145deg, rgba(6, 17, 47, 0.92), rgba(7, 87, 200, 0.35))",
-              borderColor: "rgba(0, 201, 245, 0.45)",
-              boxShadow:
-                "0 12px 30px rgba(6, 17, 47, 0.45), 0 0 22px rgba(0, 201, 245, 0.22)",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 rounded-2xl border border-[#00C9F5]/30 finora-robot-ring pointer-events-none"
-            />
-            <img
-              src={sprite.src}
-              alt={`Finora AI Robot (${sprite.label})`}
-              className="h-full w-full object-contain finora-robot-bob select-none"
-            />
-          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setTipOpen(false);
+            openPanel();
+          }}
+          aria-label="Open Finora AI Assistant"
+          className={`relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C9F5] rounded-2xl transition-transform hover:scale-105 ${motionClass}`}
+        >
+          <img
+            src={peekSprite.src}
+            alt={`Finora AI Robot (${peekSprite.label})`}
+            className={`${
+              isMobile ? "h-24" : "h-32 sm:h-36"
+            } w-auto object-contain drop-shadow-[0_10px_24px_rgba(0,201,245,0.28)]`}
+          />
+        </button>
       </div>
     </div>
   );

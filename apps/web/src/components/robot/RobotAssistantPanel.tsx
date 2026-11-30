@@ -147,7 +147,8 @@ export function RobotAssistantPanel({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close assistant panel"
+            aria-label="Minimize assistant panel"
+            title="Minimize assistant panel"
             className="rounded-lg px-2 py-1 text-xs font-bold text-white hover:bg-white/10"
           >
             ✕

@@ -56,7 +56,7 @@ export function Sidebar({
         style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
       >
         <NavLink to="/" onClick={onClose} className="block focus:outline-none">
-          <FinoraBrandLogo variant="full" surface="dark" />
+          <FinoraBrandLogo size="md" surface="dark" />
         </NavLink>
         {onClose && (
           <button

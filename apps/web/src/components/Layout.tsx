@@ -34,20 +34,20 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [meta.title]);
 
   return (
-    <div className="min-h-screen flex overflow-x-hidden">
+    <div className="min-h-screen flex overflow-x-hidden finora-telemetry-grid relative">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-[#06112F]/70 backdrop-blur-sm z-30 lg:hidden"
+          className="fixed inset-0 bg-[#06112F]/75 backdrop-blur-sm z-30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      <div className="flex-1 lg:ml-64 flex flex-col min-w-0">
+      <div className="flex-1 lg:ml-64 flex flex-col min-w-0 relative">
         {/* Topbar */}
         <header
-          className="sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3.5"
+          className="sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3"
           style={{
             background: "var(--bg-topbar)",
             borderColor: "var(--border-subtle)",
@@ -68,12 +68,18 @@ export function Layout({ children }: { children: ReactNode }) {
                 ☰
               </button>
               <div className="lg:hidden">
-                <FinoraBrandLogo variant="compact" />
+                <FinoraBrandLogo size="sm" />
               </div>
               <div className="min-w-0 hidden sm:block lg:block">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
-                  {meta.title}
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
+                    {meta.title}
+                  </h1>
+                  <span className="hidden xl:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#00C9F5]/10 text-[#00C9F5] border border-[#00C9F5]/25">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#00C9F5] animate-pulse" />
+                    COMMAND CENTER
+                  </span>
+                </div>
                 <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
                   {meta.subtitle}
                 </p>
@@ -95,11 +101,14 @@ export function Layout({ children }: { children: ReactNode }) {
               <ThemeToggle />
             </div>
           </div>
+          <div className="finora-data-line mt-2.5 -mb-3 opacity-70" />
         </header>
 
         {/* Main Workspace */}
         <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 max-w-[1440px] w-full mx-auto">
-          {children}
+          <div key={pathname} className="animate-fade-in">
+            {children}
+          </div>
         </main>
       </div>
     </div>

@@ -58,7 +58,7 @@ const ROUTE_DEFAULTS: Record<
       "Which risk metrics are currently unavailable and why?",
     ],
     expression: "happy",
-    fallbackSummary: "Overview of paper portfolio value, allocation, goals, and activity.",
+    fallbackSummary: "Would you like me to explain your portfolio?",
   },
   "/portfolio": {
     pageTitle: "Portfolio & Holdings",
@@ -68,7 +68,7 @@ const ROUTE_DEFAULTS: Record<
       "What is my unrealized P&L on paper holdings?",
     ],
     expression: "presenting",
-    fallbackSummary: "Detailed holdings breakdown, cost basis, and asset allocation.",
+    fallbackSummary: "Would you like to understand your holdings and returns?",
   },
   "/market-watch": {
     pageTitle: "Market Watch",
@@ -78,7 +78,7 @@ const ROUTE_DEFAULTS: Record<
       "How do reference prices affect my portfolio valuation?",
     ],
     expression: "pointing",
-    fallbackSummary: "Tracked NSE equities, ETFs, and mutual funds with freshness badges.",
+    fallbackSummary: "Would you like me to explain the latest available market movements?",
   },
   "/paper-trading": {
     pageTitle: "Paper Trading",
@@ -98,7 +98,7 @@ const ROUTE_DEFAULTS: Record<
       "Which goal needs the highest monthly contribution?",
     ],
     expression: "victory",
-    fallbackSummary: "Target wealth milestones and monthly SIP progress.",
+    fallbackSummary: "Would you like to review your goal progress?",
   },
   "/strategy": {
     pageTitle: "Strategy & Simulation",
@@ -118,7 +118,7 @@ const ROUTE_DEFAULTS: Record<
       "How can I reduce single-stock concentration?",
     ],
     expression: "presenting",
-    fallbackSummary: "Deterministic concentration checks and risk policy guardrails.",
+    fallbackSummary: "I can explain your portfolio risk and exposure.",
   },
   "/transactions": {
     pageTitle: "Transactions",
