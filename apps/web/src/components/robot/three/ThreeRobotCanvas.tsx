@@ -10,6 +10,8 @@ export type RobotAnimationClip =
   | "turn"
   | "wave"
   | "point"
+  | "presenting"
+  | "victory"
   | "thumbsUp"
   | "nod"
   | "thinking"
@@ -20,6 +22,8 @@ export type RobotAnimationClip =
 interface ThreeRobotCanvasProps {
   clip: RobotAnimationClip;
   faceMood: RobotFaceMood;
+  hologramMode?: boolean;
+  turntable?: boolean;
   className?: string;
   onWebGLUnavailable?: () => void;
 }
@@ -27,12 +31,17 @@ interface ThreeRobotCanvasProps {
 export default function ThreeRobotCanvas({
   clip,
   faceMood,
+  hologramMode = false,
+  turntable = false,
   className = "",
   onWebGLUnavailable,
 }: ThreeRobotCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const clipRef = useRef<RobotAnimationClip>(clip);
   const moodRef = useRef<RobotFaceMood>(faceMood);
+  const hologramRef = useRef<boolean>(hologramMode);
+  const turntableRef = useRef<boolean>(turntable);
+  const rigRef = useRef<ReturnType<typeof buildFinoraRobotRig> | null>(null);
   const clipStartRef = useRef<number>(0);
   const hoverRef = useRef<boolean>(false);
 
@@ -46,6 +55,15 @@ export default function ThreeRobotCanvas({
   useEffect(() => {
     moodRef.current = faceMood;
   }, [faceMood]);
+
+  useEffect(() => {
+    hologramRef.current = hologramMode;
+    rigRef.current?.setHologramMode(hologramMode);
+  }, [hologramMode]);
+
+  useEffect(() => {
+    turntableRef.current = turntable;
+  }, [turntable]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -101,6 +119,8 @@ export default function ThreeRobotCanvas({
     scene.add(blueFill);
 
     const rig = buildFinoraRobotRig();
+    rig.setHologramMode(hologramRef.current);
+    rigRef.current = rig;
     scene.add(rig.root);
 
     const reducedMotion =
@@ -299,6 +319,29 @@ export default function ThreeRobotCanvas({
         rOtherCurl = 0.15;
         headRotX = Math.sin(elapsed * 2.6) * 0.07;
         headRotY = Math.sin(elapsed * 1.3) * 0.1;
+      } else if (activeClip === "presenting") {
+        // Welcoming open-arms pose from Actions & Poses row
+        lShZ = 1.15;
+        lShX = 0.35;
+        lElX = -0.35;
+        lIndexCurl = 0.08;
+        lOtherCurl = 0.08;
+        rShZ = -1.15;
+        rShX = 0.35;
+        rElX = -0.35;
+        rIndexCurl = 0.08;
+        rOtherCurl = 0.08;
+        torsoRotX = -0.04;
+        headRotY = Math.sin(elapsed * 1.4) * 0.12;
+      } else if (activeClip === "victory") {
+        // V-pose with arms raised wide & proud stance
+        lShZ = 2.35;
+        rShZ = -2.35;
+        lElX = -0.25;
+        rElX = -0.25;
+        lIndexCurl = 0.05;
+        rIndexCurl = 0.05;
+        headRotX = -0.1;
       } else if (activeClip === "celebrate") {
         const bounce = Math.abs(Math.sin(elapsed * 5.8));
         hipsY = 0.87 + bounce * 0.08;
@@ -343,6 +386,9 @@ export default function ThreeRobotCanvas({
       }
 
       // Apply smooth damped joint transforms
+      if (turntableRef.current) {
+        rootRotY = elapsed * 0.9;
+      }
       rig.root.position.y = d(rig.root.position.y, rootY);
       rig.root.position.z = d(rig.root.position.z, rootZ, 6);
       rig.root.rotation.y = d(rig.root.rotation.y, rootRotY, 6);
@@ -403,6 +449,7 @@ export default function ThreeRobotCanvas({
       window.removeEventListener("resize", handleResize);
       container.removeEventListener("pointerenter", onEnter);
       container.removeEventListener("pointerleave", onLeave);
+      rigRef.current = null;
       rig.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

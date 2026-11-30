@@ -9,6 +9,8 @@ export type RobotFaceMood =
   | "listening"
   | "speaking"
   | "confused"
+  | "sad"
+  | "angry"
   | "celebrating"
   | "concerned"
   | "blink";
@@ -29,14 +31,15 @@ export function createRobotFaceTexture() {
     lookX = 0,
     lookY = 0,
   ) {
-    const mouthStep = mood === "speaking" ? Math.abs(Math.round(speakPhase * 4)) % 4 : 0;
+    const mouthStep =
+      mood === "speaking" ? Math.abs(Math.round(speakPhase * 4)) % 4 : 0;
     const gx = Math.round(THREE.MathUtils.clamp(lookX, -1, 1) * 6);
     const gy = Math.round(THREE.MathUtils.clamp(lookY, -1, 1) * 4);
     const key = `${mood}:${mouthStep}:${gx}:${gy}`;
     if (key === lastKey) return;
     lastKey = key;
 
-    // Deep navy visor background with subtle vertical gradient
+    // Deep navy curved visor background
     const grad = ctx.createLinearGradient(0, 0, 0, 160);
     grad.addColorStop(0, "#020A1E");
     grad.addColorStop(0.55, "#051438");
@@ -44,16 +47,16 @@ export function createRobotFaceTexture() {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 160);
 
-    // Subtle glass visor reflection
-    ctx.fillStyle = "rgba(141, 238, 255, 0.07)";
+    // Subtle visor glass highlight
+    ctx.fillStyle = "rgba(141, 238, 255, 0.08)";
     ctx.beginPath();
-    ctx.ellipse(128, 24, 112, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(128, 24, 114, 22, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#00E5FF";
     ctx.fillStyle = "#00E5FF";
     ctx.shadowColor = "#00C9F5";
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 14;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
@@ -65,6 +68,13 @@ export function createRobotFaceTexture() {
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.arc(cx, cy + 6, r, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    };
+
+    const drawSadArc = (cx: number, cy: number, r = 20) => {
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, r, Math.PI * 0.15, Math.PI * 0.85);
       ctx.stroke();
     };
 
@@ -87,7 +97,6 @@ export function createRobotFaceTexture() {
       ctx.fill();
     };
 
-    // Eyes by mood
     if (mood === "blink") {
       ctx.lineWidth = 8;
       ctx.beginPath();
@@ -113,43 +122,48 @@ export function createRobotFaceTexture() {
       drawCircleEye(lx, ey, 19, 6);
       drawCircleEye(rx, ey, 19, 6);
     } else if (mood === "listening") {
-      drawCircleEye(lx, ey, 16, 6);
-      drawCircleEye(rx, ey, 16, 6);
+      drawHappyArc(lx, ey, 21);
+      drawHappyArc(rx, ey, 21);
     } else if (mood === "winking") {
       drawHappyArc(lx, ey, 22);
       drawChevronEye(rx, ey, -1);
     } else if (mood === "thinking") {
-      ctx.lineWidth = 9;
+      // Oval thinking eyes looking upward/sideways as in reference sheet
+      ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.arc(lx, ey + 2, 13, 0, Math.PI * 2);
+      ctx.ellipse(lx, ey, 14, 18, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(rx - 20, ey);
-      ctx.lineTo(rx + 20, ey - 5);
+      ctx.ellipse(rx, ey, 14, 18, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(lx + 3, ey - 4, 5, 0, Math.PI * 2);
+      ctx.arc(rx + 3, ey - 4, 5, 0, Math.PI * 2);
+      ctx.fill();
     } else if (mood === "confused") {
-      drawCircleEye(lx, ey + 2, 14, 4);
+      drawCircleEye(lx, ey + 2, 13, 4);
+      drawSadArc(rx, ey + 2, 16);
+    } else if (mood === "sad" || mood === "concerned") {
+      drawSadArc(lx, ey + 4, 18);
+      drawSadArc(rx, ey + 4, 18);
+    } else if (mood === "angry") {
+      // Angled furrowed cyan eyes + glowing brow slash as in reference sheet
       ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(rx, ey - 4, 16, Math.PI * 0.15, Math.PI * 0.85);
-      ctx.stroke();
-    } else if (mood === "concerned") {
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(lx - 18, ey - 8);
-      ctx.lineTo(lx + 16, ey - 16);
-      ctx.moveTo(rx - 16, ey - 16);
-      ctx.lineTo(rx + 18, ey - 8);
+      ctx.moveTo(lx - 18, ey - 14);
+      ctx.lineTo(lx + 18, ey - 2);
+      ctx.moveTo(rx + 18, ey - 14);
+      ctx.lineTo(rx - 18, ey - 2);
       ctx.stroke();
       drawCircleEye(lx, ey + 6, 12, 4);
       drawCircleEye(rx, ey + 6, 12, 4);
     } else {
-      // happy & speaking default eyes
+      // Happy & speaking
       drawHappyArc(lx, ey, 22);
       drawHappyArc(rx, ey, 22);
     }
 
-    // Mouth by mood
+    // Mouth
     ctx.lineWidth = 6;
     const mx = 128 + Math.round(gx * 0.4);
     const my = 112 + Math.round(gy * 0.3);
@@ -160,21 +174,25 @@ export function createRobotFaceTexture() {
       ctx.stroke();
     } else if (mood === "thinking") {
       ctx.beginPath();
-      ctx.moveTo(mx - 12, my + 4);
-      ctx.lineTo(mx + 14, my);
+      ctx.moveTo(mx - 10, my + 4);
+      ctx.lineTo(mx + 12, my + 1);
       ctx.stroke();
     } else if (mood === "confused") {
       ctx.beginPath();
       ctx.moveTo(mx - 14, my + 4);
       ctx.quadraticCurveTo(mx, my - 2, mx + 14, my + 5);
       ctx.stroke();
-    } else if (mood === "concerned") {
+    } else if (mood === "sad" || mood === "angry" || mood === "concerned") {
       ctx.beginPath();
       ctx.arc(mx, my + 14, 14, Math.PI * 1.2, Math.PI * 1.8);
       ctx.stroke();
     } else if (mood === "surprised") {
       ctx.beginPath();
       ctx.arc(mx, my + 4, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (mood === "excited" || mood === "celebrating") {
+      ctx.beginPath();
+      ctx.arc(mx, my - 2, 18, Math.PI * 0.15, Math.PI * 0.85);
       ctx.stroke();
     } else {
       ctx.beginPath();
@@ -198,7 +216,6 @@ export function createChestChartTexture() {
   ctx.fillStyle = "#030D26";
   ctx.fillRect(0, 0, 192, 144);
 
-  // Glowing growth bars matching official mascot chest screen
   ctx.shadowColor = "#00C9F5";
   ctx.shadowBlur = 10;
   const bars = [26, 42, 36, 58, 76];
@@ -210,7 +227,6 @@ export function createChestChartTexture() {
     ctx.fillRect(28 + i * 28, 116 - h, 18, h);
   });
 
-  // Upward trend arrow
   ctx.strokeStyle = "#00E5FF";
   ctx.lineWidth = 6;
   ctx.lineCap = "round";

@@ -41,6 +41,8 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [hologramMode, setHologramMode] = useState(false);
+  const [turntable, setTurntable] = useState(false);
 
   const { pageContext } = useFinancialContext();
   const {
@@ -425,10 +427,39 @@ export function Dashboard() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => triggerGesture("PRESENTING", 2400)}
+                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
+                >
+                  Present
+                </button>
+                <button
+                  type="button"
                   onClick={() => triggerGesture("CELEBRATING", 2000)}
                   className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#FFD86B] border border-[#F5B928]/30"
                 >
                   Celebrate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHologramMode((v) => !v)}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                    hologramMode
+                      ? "bg-[#00C9F5] text-[#06112F] border-[#8DEEFF]"
+                      : "bg-[#071B49] text-[#8DEEFF] border-[#00C9F5]/30"
+                  }`}
+                >
+                  Holo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTurntable((v) => !v)}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                    turntable
+                      ? "bg-[#087BEE] text-white border-[#00C9F5]"
+                      : "bg-[#071B49] text-[#8DEEFF] border-[#00C9F5]/30"
+                  }`}
+                >
+                  360°
                 </button>
               </div>
             </div>
@@ -456,6 +487,8 @@ export function Dashboard() {
                   <ThreeRobotCanvas
                     clip={clip}
                     faceMood={mood}
+                    hologramMode={hologramMode}
+                    turntable={turntable}
                     onWebGLUnavailable={() => setWebglFallback(true)}
                   />
                 </Suspense>

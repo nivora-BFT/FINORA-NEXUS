@@ -20,11 +20,16 @@ export type RobotState =
   | "SPEAKING"
   | "POINTING"
   | "EXPLAINING"
+  | "PRESENTING"
+  | "VICTORY"
   | "CELEBRATING"
   | "WALKING"
   | "TURNING"
   | "THUMBS_UP"
   | "NODDING"
+  | "CONFUSED"
+  | "SAD"
+  | "ANGRY"
   | "HIDING"
   | "MINIMIZED"
   | "OFFLINE"
@@ -54,6 +59,16 @@ export function mapStateTo3DClip(state: RobotState): {
       return { clip: "explain", mood: "speaking" };
     case "EXPLAINING":
       return { clip: "explain", mood: "happy" };
+    case "PRESENTING":
+      return { clip: "presenting", mood: "happy" };
+    case "VICTORY":
+      return { clip: "victory", mood: "excited" };
+    case "CONFUSED":
+      return { clip: "idle", mood: "confused" };
+    case "SAD":
+      return { clip: "idle", mood: "sad" };
+    case "ANGRY":
+      return { clip: "idle", mood: "angry" };
     case "POINTING":
       return { clip: "point", mood: "happy" };
     case "CELEBRATING":
@@ -184,9 +199,14 @@ export function useRobotStateMachine() {
         | "SPEAKING"
         | "POINTING"
         | "EXPLAINING"
+        | "PRESENTING"
+        | "VICTORY"
         | "CELEBRATING"
         | "THUMBS_UP"
         | "NODDING"
+        | "CONFUSED"
+        | "SAD"
+        | "ANGRY"
         | "WALKING"
         | "TURNING"
         | "OFFLINE"
