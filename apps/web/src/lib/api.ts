@@ -274,6 +274,68 @@ export function recordRiskSnapshot() {
   return requestApi("/api/risk/snapshots", { method: "POST" });
 }
 
+export function fetchAgentMandate(): Promise<{
+  id: string;
+  portfolioId: string;
+  isPaused: boolean;
+  requireApproval: boolean;
+  maxSingleTradeInr: number;
+  minCashReserveInr: number;
+  driftThresholdPct: number;
+  updatedAt: string;
+}> {
+  return requestApi("/api/agent/mandate");
+}
+
+export function updateAgentMandate(payload: {
+  isPaused?: boolean;
+  maxSingleTradeInr?: number;
+  minCashReserveInr?: number;
+  driftThresholdPct?: number;
+}) {
+  return requestApi("/api/agent/mandate", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAgentProposals(): Promise<
+  {
+    id: string;
+    status: string;
+    proposedOrders: {
+      instrumentId: string;
+      symbol: string;
+      side: "BUY" | "SELL";
+      quantity: number;
+      estimatedValueInr: number;
+      reason: string;
+    }[];
+    policyChecks: { rule: string; passed: boolean; detail: string }[];
+    explanation: string;
+    reconciliationSummary: string | null;
+    createdAt: string;
+  }[]
+> {
+  return requestApi("/api/agent/proposals");
+}
+
+export function runAgentProposalCycle() {
+  return requestApi("/api/agent/run", { method: "POST" });
+}
+
+export function approveAgentProposal(proposalId: string) {
+  return requestApi(`/api/agent/proposals/${proposalId}/approve-execute`, {
+    method: "POST",
+  });
+}
+
+export function rejectAgentProposal(proposalId: string) {
+  return requestApi(`/api/agent/proposals/${proposalId}/reject`, {
+    method: "POST",
+  });
+}
+
 export function placePaperOrder(payload: {
   portfolioId?: string;
   instrumentId: string;

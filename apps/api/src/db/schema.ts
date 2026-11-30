@@ -496,3 +496,61 @@ export const riskSnapshots = pgTable(
   },
   (table) => [index("risk_snapshots_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
 );
+
+// ── Phase 6: Autonomous Paper Wealth Agent (Mandates & Proposals) ──
+
+export const agentMandates = pgTable(
+  "agent_mandates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    isPaused: boolean("is_paused").notNull().default(false),
+    requireApproval: boolean("require_approval").notNull().default(true),
+    maxSingleTradeInr: numeric("max_single_trade_inr", { precision: 18, scale: 2 })
+      .notNull()
+      .default("50000.00"),
+    minCashReserveInr: numeric("min_cash_reserve_inr", { precision: 18, scale: 2 })
+      .notNull()
+      .default("50000.00"),
+    driftThresholdPct: numeric("drift_threshold_pct", { precision: 5, scale: 2 })
+      .notNull()
+      .default("5.00"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("agent_mandates_portfolio_uidx").on(table.portfolioId)],
+);
+
+export const agentProposals = pgTable(
+  "agent_proposals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    status: varchar("status", { length: 24 }).notNull().default("PROPOSED"), // PROPOSED | EXECUTED | REJECTED | BLOCKED
+    proposedOrders: jsonb("proposed_orders")
+      .$type<
+        {
+          instrumentId: string;
+          symbol: string;
+          side: "BUY" | "SELL";
+          quantity: number;
+          estimatedValueInr: number;
+          reason: string;
+        }[]
+      >()
+      .notNull()
+      .default([]),
+    policyChecks: jsonb("policy_checks")
+      .$type<{ rule: string; passed: boolean; detail: string }[]>()
+      .notNull()
+      .default([]),
+    explanation: text("explanation").notNull(),
+    reconciliationSummary: text("reconciliation_summary"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("agent_proposals_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
+);

@@ -29,6 +29,9 @@ const ActivityPage = lazy(() =>
 const AIAgentPage = lazy(() =>
   import("./pages/AIAgentPage").then((m) => ({ default: m.AIAgentPage })),
 );
+const AgentControlPage = lazy(() =>
+  import("./pages/AgentControlPage").then((m) => ({ default: m.AgentControlPage })),
+);
 const OnboardingPage = lazy(() =>
   import("./pages/OnboardingPage").then((m) => ({ default: m.OnboardingPage })),
 );
@@ -57,6 +60,7 @@ export default function App() {
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/ai-agent" element={<AIAgentPage />} />
+            <Route path="/agent-control" element={<AgentControlPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

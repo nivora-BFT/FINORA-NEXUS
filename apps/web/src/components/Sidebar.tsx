@@ -23,6 +23,7 @@ const NAV_SECTIONS = [
     label: "AI & TOOLS",
     items: [
       { to: "/ai-agent", icon: "🤖", label: "AI Wealth Agent" },
+      { to: "/agent-control", icon: "⚙️", label: "Mandate & Control" },
       { to: "/onboarding", icon: "🧭", label: "Investor Profile" },
     ],
   },

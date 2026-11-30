@@ -11,6 +11,7 @@ import { aiRoutes } from "./routes/ai.js";
 import { investorProfileRoutes } from "./routes/investorProfile.js";
 import { strategyRoutes } from "./routes/strategy.js";
 import { riskRoutes } from "./routes/risk.js";
+import { agentWorkflowRoutes } from "./routes/agentWorkflow.js";
 import { AppError } from "./services/portfolioService.js";
 
 export async function buildApp(options: { logger?: boolean } = {}) {
@@ -50,6 +51,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
   await app.register(investorProfileRoutes);
   await app.register(strategyRoutes);
   await app.register(riskRoutes);
+  await app.register(agentWorkflowRoutes);
 
   return app;
 }
