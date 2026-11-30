@@ -559,6 +559,51 @@ export const agentProposals = pgTable(
 
 // ── Phase 7: Security, Sessions & Audit Logging ──
 
+export const instrumentTokenMappings = pgTable(
+  "instrument_token_mappings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    providerCode: varchar("provider_code", { length: 32 }).notNull(),
+    providerToken: varchar("provider_token", { length: 80 }).notNull(),
+    exchangeSegment: varchar("exchange_segment", { length: 24 }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("token_map_inst_prov_uidx").on(table.instrumentId, table.providerCode),
+  ],
+);
+
+export const instrumentCandles = pgTable(
+  "instrument_candles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    providerCode: varchar("provider_code", { length: 32 }).notNull(),
+    interval: varchar("interval", { length: 16 }).notNull(), // 1m | 1d
+    candleTime: timestamp("candle_time", { withTimezone: true }).notNull(),
+    open: numeric("open", { precision: 18, scale: 4 }).notNull(),
+    high: numeric("high", { precision: 18, scale: 4 }).notNull(),
+    low: numeric("low", { precision: 18, scale: 4 }).notNull(),
+    close: numeric("close", { precision: 18, scale: 4 }).notNull(),
+    volume: numeric("volume", { precision: 18, scale: 0 }).notNull().default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("candles_inst_prov_int_time_uidx").on(
+      table.instrumentId,
+      table.providerCode,
+      table.interval,
+      table.candleTime,
+    ),
+  ],
+);
+
 export const authSessions = pgTable(
   "auth_sessions",
   {

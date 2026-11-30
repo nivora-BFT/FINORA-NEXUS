@@ -64,6 +64,13 @@
       "when": 1796021315896,
       "tag": "0008_organic_lizard",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796022324640,
+      "tag": "0009_awesome_puff_adder",
+      "breakpoints": true
     }
   ]
 }

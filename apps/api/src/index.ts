@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import websocket from "@fastify/websocket";
 import { ZodError } from "zod";
 import { env } from "./env.js";
 import { healthRoutes } from "./routes/health.js";
@@ -14,6 +15,8 @@ import { riskRoutes } from "./routes/risk.js";
 import { agentWorkflowRoutes } from "./routes/agentWorkflow.js";
 import { authRoutes } from "./routes/auth.js";
 import { reportRoutes } from "./routes/reports.js";
+import { marketWatchRoutes } from "./routes/marketWatch.js";
+import { streamEngine } from "./market-data/streamingEngine.js";
 import {
   SESSION_COOKIE_NAME,
   getSessionFromToken,
@@ -25,6 +28,7 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
   const app = Fastify({ logger: options.logger ?? true });
 
   await app.register(cors, { origin: true, credentials: true });
+  await app.register(websocket);
 
   // Security headers
   app.addHook("onSend", async (_req, reply, payload) => {
@@ -137,6 +141,7 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
   await app.register(riskRoutes);
   await app.register(agentWorkflowRoutes);
   await app.register(reportRoutes);
+  await app.register(marketWatchRoutes);
 
   return app;
 }
@@ -144,6 +149,7 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
 const isMain = process.argv[1]?.endsWith("index.js") || process.argv[1]?.endsWith("index.ts");
 if (isMain) {
   const app = await buildApp({ logger: true });
+  streamEngine.startHeartbeat();
   try {
     await app.listen({ port: env.port, host: env.host });
     console.log(`🚀 Finora API running at http://localhost:${env.port}`);

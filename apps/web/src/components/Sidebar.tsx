@@ -6,6 +6,7 @@ const NAV_SECTIONS = [
     items: [
       { to: "/", icon: "📊", label: "Dashboard", end: true },
       { to: "/portfolio", icon: "💼", label: "Portfolio" },
+      { to: "/market-watch", icon: "📡", label: "Market Watch" },
       { to: "/paper-trading", icon: "📝", label: "Paper Trading" },
     ],
   },

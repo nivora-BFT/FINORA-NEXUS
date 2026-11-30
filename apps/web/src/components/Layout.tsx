@@ -5,6 +5,7 @@ import { Sidebar } from "./Sidebar";
 const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Dashboard", subtitle: "Wealth Overview" },
   "/portfolio": { title: "Portfolio", subtitle: "Holdings, Cash & Allocation" },
+  "/market-watch": { title: "Market Watch", subtitle: "Provider-Transparent Feed Engine" },
   "/paper-trading": { title: "Paper Trading", subtitle: "Simulated Execution Only" },
   "/goals": { title: "Financial Goals", subtitle: "Goal Tracking & Updates" },
   "/strategy": { title: "Strategy Architect", subtitle: "Deterministic Planning & Allocation" },

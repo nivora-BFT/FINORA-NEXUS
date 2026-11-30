@@ -118,12 +118,67 @@ export interface PortfolioActivity {
 }
 
 export type DataFreshnessStatus =
+  | "LIVE"
+  | "FRESH"
+  | "DELAYED"
+  | "STALE"
+  | "UNAVAILABLE"
+  | "MARKET_CLOSED"
+  | "NAV_PENDING"
   | "fresh"
   | "delayed"
   | "stale"
   | "unavailable"
   | "market_closed"
   | "nav_pending";
+
+export type ProviderEligibility =
+  | "FREE_PERSONAL_ONLY"
+  | "FREE_MULTI_USER_PERMITTED"
+  | "FREE_DELAYED"
+  | "FREE_EOD"
+  | "PAID_ONLY"
+  | "PERMISSION_REQUIRED"
+  | "UNSUPPORTED";
+
+export interface NormalizedMarketTick {
+  instrumentId: string;
+  exchange: string;
+  symbol: string;
+  ltp: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  previousClose: number | null;
+  volume: number | null;
+  lastTradedTimestamp: string | null;
+  sourceTimestamp: string;
+  receiveTimestamp: string;
+  providerId: string;
+  dataType: "LIVE_TICK" | "REST_SNAPSHOT" | "DAILY_NAV" | "EOD_CLOSE";
+  dataFreshness: DataFreshnessStatus;
+  validationStatus: "VALID" | "REJECTED_INVALID" | "DUPLICATE" | "OUT_OF_ORDER";
+}
+
+export interface MarketWatchItem {
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  exchange: string;
+  assetClass: string;
+  category: string;
+  ltp: number | null;
+  previousClose: number | null;
+  changePct: number | null;
+  volume: number | null;
+  providerCode: string | null;
+  eligibility: ProviderEligibility;
+  dataType: string | null;
+  freshness: DataFreshnessStatus;
+  sourceTimestamp: string | null;
+  receiveTimestamp: string | null;
+  delayNote: string;
+}
 
 /** Paper / reference instrument */
 export interface Instrument {

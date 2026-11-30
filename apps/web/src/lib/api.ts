@@ -9,6 +9,8 @@ import type {
   InvestorProfileAuditItem,
   InvestorProfileDto,
   MarketDataOverview,
+  MarketWatchItem,
+  NormalizedMarketTick,
   OrderSide,
   OrderType,
   PaperOrder,
@@ -431,6 +433,28 @@ export function getCsvExportUrl(type: "holdings" | "transactions" | "activity", 
   if (to) qs.set("to", to);
   return `${API_BASE}/api/reports/export/csv?${qs.toString()}`;
 }
+
+export function fetchMarketWatch(): Promise<{
+  marketOpen: boolean;
+  activeLiveProviders: string[];
+  wsSubscribers: number;
+  providers: {
+    code: string;
+    name: string;
+    eligibility: string;
+    hasWebSocket: boolean;
+    latencyType: string;
+    personalUseAllowed: boolean;
+    multiUserDisplayAllowed: boolean;
+    activeInFinora: boolean;
+    notes: string;
+  }[];
+  items: MarketWatchItem[];
+}> {
+  return requestApi("/api/market-watch");
+}
+
+export type { NormalizedMarketTick };
 
 export function placePaperOrder(payload: {
   portfolioId?: string;

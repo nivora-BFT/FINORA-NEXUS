@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   AmfiSchemeItem,
-  DataFreshnessStatus,
   MarketDataOverview,
   PortfolioSummary,
 } from "@finora/shared";
@@ -19,9 +18,16 @@ import { StatCard } from "../components/StatCard";
 import { AssetAllocation } from "../components/AssetAllocation";
 
 const FRESHNESS_BADGE: Record<
-  DataFreshnessStatus,
+  string,
   { label: string; cls: string }
 > = {
+  LIVE: { label: "LIVE", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
+  FRESH: { label: "Fresh", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
+  DELAYED: { label: "Delayed", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  STALE: { label: "Stale", cls: "bg-red-50 text-red-600 border-red-200" },
+  UNAVAILABLE: { label: "Unavailable", cls: "bg-gray-100 text-gray-600 border-gray-200" },
+  MARKET_CLOSED: { label: "Market Closed", cls: "bg-blue-50 text-finora-blue border-blue-200" },
+  NAV_PENDING: { label: "NAV Pending", cls: "bg-violet-50 text-finora-violet border-violet-200" },
   fresh: { label: "Fresh", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
   delayed: { label: "Delayed", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   stale: { label: "Stale", cls: "bg-red-50 text-red-600 border-red-200" },
