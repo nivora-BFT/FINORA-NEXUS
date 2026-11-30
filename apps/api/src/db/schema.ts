@@ -453,3 +453,46 @@ export const strategyProposals = pgTable(
   },
   (table) => [index("strategy_proposals_portfolio_idx").on(table.portfolioId)],
 );
+
+// ── Phase 5: Advanced Risk Limits & Snapshots ──
+
+export const riskLimits = pgTable(
+  "risk_limits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    maxSingleHoldingPct: numeric("max_single_holding_pct", { precision: 5, scale: 2 })
+      .notNull()
+      .default("35.00"),
+    minCashPct: numeric("min_cash_pct", { precision: 5, scale: 2 })
+      .notNull()
+      .default("5.00"),
+    maxEquityPct: numeric("max_equity_pct", { precision: 5, scale: 2 })
+      .notNull()
+      .default("75.00"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("risk_limits_portfolio_uidx").on(table.portfolioId)],
+);
+
+export const riskSnapshots = pgTable(
+  "risk_snapshots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    largestHoldingPct: numeric("largest_holding_pct", { precision: 6, scale: 2 }).notNull(),
+    top3Pct: numeric("top3_pct", { precision: 6, scale: 2 }).notNull(),
+    cashPct: numeric("cash_pct", { precision: 6, scale: 2 }).notNull(),
+    hhiScore: numeric("hhi_score", { precision: 8, scale: 2 }).notNull(),
+    breaches: jsonb("breaches").$type<string[]>().notNull().default([]),
+    staleInstrumentCount: numeric("stale_instrument_count", { precision: 6, scale: 0 })
+      .notNull()
+      .default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("risk_snapshots_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
+);

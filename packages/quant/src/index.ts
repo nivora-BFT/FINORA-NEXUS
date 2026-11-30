@@ -23,3 +23,8 @@ export type {
   GoalPlanResult,
   StrategyAllocationModel,
 } from "./strategy.js";
+export {
+  computeLiquidityBreakdown,
+  runDeterministicStressTests,
+} from "./riskEngine.js";
+export type { RiskHoldingInput, StressScenarioResult } from "./riskEngine.js";

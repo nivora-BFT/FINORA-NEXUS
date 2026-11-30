@@ -207,6 +207,73 @@ export function saveStrategyProposal(payload: {
   });
 }
 
+export function fetchRiskReport(): Promise<{
+  methodology: string;
+  dataSufficiency: {
+    hasVerifiedHistory: boolean;
+    observationCount: number;
+    staleOrUnavailableHoldingFeeds: number;
+  };
+  metrics: {
+    largestHoldingTicker: string | null;
+    largestHoldingPct: number;
+    top3Pct: number;
+    cashPct: number;
+    equityExposurePct: number;
+    hhiScore: number;
+    currencyExposure: { currency: string; pct: number }[];
+    liquidity: {
+      immediateCashPct: number;
+      nearTermMarketablePct: number;
+      lockedOrIlliquidPct: number;
+    };
+    annualizedVolatilityPct: number | null;
+    maxDrawdownPct: number | null;
+    sharpeRatio: number | null;
+    sortinoRatio: number | null;
+  };
+  limits: {
+    maxSingleHoldingPct: number;
+    minCashPct: number;
+    maxEquityPct: number;
+  };
+  breaches: string[];
+  stressTests: {
+    name: string;
+    assumptions: string;
+    impactInr: number;
+    impactPct: number;
+    postShockValueInr: number;
+  }[];
+  snapshots: {
+    id: string;
+    largestHoldingPct: number;
+    top3Pct: number;
+    cashPct: number;
+    hhiScore: number;
+    breaches: string[];
+    staleInstrumentCount: number;
+    createdAt: string;
+  }[];
+}> {
+  return requestApi("/api/risk/report");
+}
+
+export function updateRiskLimits(payload: {
+  maxSingleHoldingPct: number;
+  minCashPct: number;
+  maxEquityPct: number;
+}) {
+  return requestApi("/api/risk/limits", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function recordRiskSnapshot() {
+  return requestApi("/api/risk/snapshots", { method: "POST" });
+}
+
 export function placePaperOrder(payload: {
   portfolioId?: string;
   instrumentId: string;

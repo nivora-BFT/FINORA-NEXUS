@@ -1,52 +1,34 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PortfolioPerformanceResponse, PortfolioSummary } from "@finora/shared";
+import { useCallback, useEffect, useState } from "react";
 import {
-  fetchPortfolioPerformance,
-  fetchPortfolioSummary,
-  formatInrCompact,
+  fetchRiskReport,
+  formatInrExact,
+  recordRiskSnapshot,
+  updateRiskLimits,
 } from "../lib/api";
 import { StatCard } from "../components/StatCard";
 
-const TARGET_TEMPLATES = {
-  balanced: {
-    label: "Illustrative Balanced (40% Equity/MF · 40% Debt/PPF · 10% Gold · 10% Cash)",
-    targets: {
-      equity_mf: 40,
-      debt_ppf: 40,
-      gold: 10,
-      cash: 10,
-    },
-  },
-  growth: {
-    label: "Illustrative Growth (60% Equity/MF · 25% Debt/PPF · 10% Gold · 5% Cash)",
-    targets: {
-      equity_mf: 60,
-      debt_ppf: 25,
-      gold: 10,
-      cash: 5,
-    },
-  },
-};
-
 export function RiskAnalysisPage() {
-  const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
-  const [performance, setPerformance] = useState<PortfolioPerformanceResponse | null>(null);
+  const [report, setReport] = useState<Awaited<ReturnType<typeof fetchRiskReport>> | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [templateKey, setTemplateKey] = useState<"balanced" | "growth">("balanced");
+  const [maxSingle, setMaxSingle] = useState("35");
+  const [minCash, setMinCash] = useState("5");
+  const [maxEquity, setMaxEquity] = useState("75");
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [sum, perf] = await Promise.all([
-        fetchPortfolioSummary(),
-        fetchPortfolioPerformance(),
-      ]);
-      setPortfolio(sum);
-      setPerformance(perf);
+      const r = await fetchRiskReport();
+      setReport(r);
+      setMaxSingle(String(r.limits.maxSingleHoldingPct));
+      setMinCash(String(r.limits.minCashPct));
+      setMaxEquity(String(r.limits.maxEquityPct));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load risk data");
+      setError(err instanceof Error ? err.message : "Failed to load risk report");
     } finally {
       setLoading(false);
     }
@@ -56,100 +38,33 @@ export function RiskAnalysisPage() {
     void load();
   }, [load]);
 
-  const metrics = useMemo(() => {
-    if (!portfolio || portfolio.totalValue <= 0) return null;
+  const handleSaveLimits = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    await updateRiskLimits({
+      maxSingleHoldingPct: Number(maxSingle),
+      minCashPct: Number(minCash),
+      maxEquityPct: Number(maxEquity),
+    });
+    setNotice("Risk limits updated and logged to audit trail.");
+    await load();
+  };
 
-    const sortedHoldings = [...portfolio.holdings].sort(
-      (a, b) => b.currentValue - a.currentValue,
-    );
-    const largest = sortedHoldings[0] ?? null;
-    const largestPct = largest ? (largest.currentValue / portfolio.totalValue) * 100 : 0;
-    const top3Pct =
-      (sortedHoldings.slice(0, 3).reduce((s, h) => s + h.currentValue, 0) /
-        portfolio.totalValue) *
-      100;
-    const cashPct = (portfolio.cashAvailable / portfolio.totalValue) * 100;
-
-    // Herfindahl-Hirschman Index across holdings + cash (0 to 10,000)
-    const weightsPct = [
-      ...portfolio.holdings.map((h) => (h.currentValue / portfolio.totalValue) * 100),
-      cashPct,
-    ];
-    const hhi = weightsPct.reduce((sum, w) => sum + w * w, 0);
-
-    // Bucketed exposure vs selected illustrative target template
-    const equityMf = portfolio.holdings
-      .filter((h) => h.assetClass === "equity" || h.assetClass === "mutual_fund")
-      .reduce((s, h) => s + h.currentValue, 0);
-    const debtPpf = portfolio.holdings
-      .filter((h) =>
-        ["ppf", "bonds", "fixed_deposit", "nps"].includes(h.assetClass),
-      )
-      .reduce((s, h) => s + h.currentValue, 0);
-    const goldVal = portfolio.holdings
-      .filter((h) => h.assetClass === "gold")
-      .reduce((s, h) => s + h.currentValue, 0);
-
-    const actualBuckets = {
-      equity_mf: (equityMf / portfolio.totalValue) * 100,
-      debt_ppf: (debtPpf / portfolio.totalValue) * 100,
-      gold: (goldVal / portfolio.totalValue) * 100,
-      cash: cashPct,
-    };
-
-    const template = TARGET_TEMPLATES[templateKey];
-    const driftRows = [
-      {
-        bucket: "Equities & Mutual Funds",
-        actual: actualBuckets.equity_mf,
-        target: template.targets.equity_mf,
-      },
-      {
-        bucket: "Debt, PPF & Bonds",
-        actual: actualBuckets.debt_ppf,
-        target: template.targets.debt_ppf,
-      },
-      {
-        bucket: "Gold",
-        actual: actualBuckets.gold,
-        target: template.targets.gold,
-      },
-      {
-        bucket: "Paper Cash",
-        actual: actualBuckets.cash,
-        target: template.targets.cash,
-      },
-    ].map((r) => ({ ...r, drift: r.actual - r.target }));
-
-    return {
-      largest,
-      largestPct,
-      top3Pct,
-      cashPct,
-      hhi,
-      driftRows,
-    };
-  }, [portfolio, templateKey]);
+  const handleSnapshot = async () => {
+    setNotice(null);
+    await recordRiskSnapshot();
+    setNotice("Point-in-time risk snapshot recorded.");
+    await load();
+  };
 
   if (loading) {
-    return (
-      <div className="space-y-4 animate-pulse" aria-busy="true">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-gray-200/70" />
-          ))}
-        </div>
-        <div className="h-64 rounded-2xl bg-gray-200/70" />
-      </div>
-    );
+    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
   }
 
-  if (error || !portfolio || !metrics) {
+  if (error || !report) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">
-          {error ? "Unable to load Risk Analysis" : "No portfolio data to analyze"}
-        </p>
+        <p className="text-base font-bold text-gray-900">Unable to load Risk Report</p>
         <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
         <button onClick={() => void load()} className="btn-primary text-xs">
           Retry
@@ -160,39 +75,50 @@ export function RiskAnalysisPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          {notice}
+        </div>
+      )}
+
+      {report.breaches.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
+          <p className="font-bold">Risk Limit Breaches Detected:</p>
+          {report.breaches.map((b) => (
+            <p key={b}>• {b}</p>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Largest Holding"
-          value={`${metrics.largestPct.toFixed(1)}%`}
-          change={
-            metrics.largest
-              ? `${metrics.largest.ticker} (${formatInrCompact(metrics.largest.currentValue)})`
-              : "None"
-          }
+          value={`${report.metrics.largestHoldingPct}%`}
+          change={report.metrics.largestHoldingTicker || "None"}
           icon="🎯"
           iconBg="#dbeafe"
           iconColor="#3b82f6"
         />
         <StatCard
           label="Top 3 Concentration"
-          value={`${metrics.top3Pct.toFixed(1)}%`}
-          change="Share of total portfolio"
+          value={`${report.metrics.top3Pct}%`}
+          change={`HHI: ${report.metrics.hhiScore}`}
           icon="📊"
           iconBg="#ede9fe"
           iconColor="#8b5cf6"
         />
         <StatCard
           label="Cash Allocation"
-          value={`${metrics.cashPct.toFixed(1)}%`}
-          change={formatInrCompact(portfolio.cashAvailable)}
+          value={`${report.metrics.cashPct}%`}
+          change={`Equity/MF: ${report.metrics.equityExposurePct}%`}
           icon="💵"
           iconBg="#d1fae5"
           iconColor="#10b981"
         />
         <StatCard
-          label="Concentration (HHI)"
-          value={`${Math.round(metrics.hhi)}`}
-          change={metrics.hhi > 2500 ? "High concentration" : "Moderately diversified"}
+          label="Stale / Unavailable Feeds"
+          value={`${report.dataSufficiency.staleOrUnavailableHoldingFeeds}`}
+          change={`Verified obs: ${report.dataSufficiency.observationCount}`}
           icon="🛡️"
           iconBg="#fef3c7"
           iconColor="#f59e0b"
@@ -200,117 +126,138 @@ export function RiskAnalysisPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Allocation Drift */}
-        <div className="glass-card p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-gray-900">
-                Allocation Drift vs. Reference Template
-              </h2>
-              <p className="text-[11px] text-gray-500">
-                Calculated from persisted holdings & cash
-              </p>
-            </div>
-            <select
-              value={templateKey}
-              onChange={(e) => setTemplateKey(e.target.value as "balanced" | "growth")}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs"
-              aria-label="Target allocation template"
-            >
-              <option value="balanced">Balanced (40/40/10/10)</option>
-              <option value="growth">Growth (60/25/10/5)</option>
-            </select>
+        {/* Stress Tests */}
+        <div className="glass-card p-6 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-gray-900">
+              Deterministic Stress Tests
+            </h2>
+            <p className="text-[11px] text-gray-500">{report.methodology}</p>
           </div>
-
-          <div className="space-y-3">
-            {metrics.driftRows.map((row) => (
-              <div key={row.bucket} className="rounded-xl border border-gray-200/80 p-3">
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-gray-900">{row.bucket}</span>
-                  <span
-                    className={`font-bold ${
-                      Math.abs(row.drift) > 10 ? "text-amber-600" : "text-finora-emerald"
-                    }`}
-                  >
-                    {row.drift >= 0 ? "+" : ""}
-                    {row.drift.toFixed(1)}% drift
-                  </span>
-                </div>
-                <div className="flex justify-between text-[11px] text-gray-500">
-                  <span>Actual: {row.actual.toFixed(1)}%</span>
-                  <span>Target: {row.target.toFixed(1)}%</span>
-                </div>
+          {report.stressTests.map((st) => (
+            <div key={st.name} className="rounded-xl border border-gray-200 p-3 text-xs">
+              <div className="flex justify-between font-bold">
+                <span>{st.name}</span>
+                <span className="text-red-600">
+                  {formatInrExact(st.impactInr)} ({st.impactPct}%)
+                </span>
               </div>
-            ))}
-          </div>
+              <p className="text-[11px] text-gray-500 mt-1">{st.assumptions}</p>
+            </div>
+          ))}
         </div>
 
-        {/* Unavailable Metrics Transparency */}
+        {/* Liquidity & Unavailable Historical Metrics */}
         <div className="glass-card p-6 space-y-4">
           <div>
             <h2 className="text-sm font-bold text-gray-900">
-              Metrics Requiring Historical Price Data
+              Liquidity & Data Sufficiency
             </h2>
-            <p className="text-[11px] text-gray-500">
-              Finora never fabricates risk numbers when historical time-series are absent.
-            </p>
+            <div className="grid grid-cols-3 gap-2 mt-2 text-xs">
+              <div className="rounded-xl bg-gray-50 p-2.5">
+                <p className="text-[10px] text-gray-500">Immediate Cash</p>
+                <p className="font-bold">{report.metrics.liquidity.immediateCashPct}%</p>
+              </div>
+              <div className="rounded-xl bg-gray-50 p-2.5">
+                <p className="text-[10px] text-gray-500">Marketable</p>
+                <p className="font-bold">{report.metrics.liquidity.nearTermMarketablePct}%</p>
+              </div>
+              <div className="rounded-xl bg-gray-50 p-2.5">
+                <p className="text-[10px] text-gray-500">Locked / PPF</p>
+                <p className="font-bold">{report.metrics.liquidity.lockedOrIlliquidPct}%</p>
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2 text-xs">
             {[
               {
                 name: "Annualized Volatility (σ)",
-                value:
-                  performance?.hasVerifiedHistory &&
-                  performance.metrics.annualizedVolatilityPct !== null
-                    ? `${performance.metrics.annualizedVolatilityPct}%`
-                    : null,
-                reason:
-                  performance?.reasonIfUnavailable ||
-                  "Cannot be calculated — historical daily NAV/price series not available.",
+                val: report.metrics.annualizedVolatilityPct,
               },
-              {
-                name: "Maximum Drawdown",
-                value:
-                  performance?.hasVerifiedHistory &&
-                  performance.metrics.maxDrawdownPct !== null
-                    ? `${performance.metrics.maxDrawdownPct}%`
-                    : null,
-                reason:
-                  performance?.reasonIfUnavailable ||
-                  "Cannot be calculated — requires historical peak-to-trough valuation curve.",
-              },
-              {
-                name: "Sharpe & Sortino Ratios",
-                value: null,
-                reason: "Cannot be calculated — requires return volatility & risk-free series.",
-              },
-              {
-                name: "Portfolio Beta (vs. Nifty 50)",
-                value: null,
-                reason: "Cannot be calculated — requires covariance with benchmark return history.",
-              },
-            ].map((item) => (
+              { name: "Maximum Drawdown", val: report.metrics.maxDrawdownPct },
+              { name: "Sharpe Ratio", val: report.metrics.sharpeRatio },
+              { name: "Sortino Ratio", val: report.metrics.sortinoRatio },
+            ].map((m) => (
               <div
-                key={item.name}
-                className="rounded-xl border border-gray-200/80 bg-gray-50/70 p-3"
+                key={m.name}
+                className="flex justify-between items-center rounded-xl bg-gray-50 border border-gray-200 px-3 py-2"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-gray-800">{item.name}</span>
-                  {item.value ? (
-                    <span className="text-xs font-bold text-finora-emerald">{item.value}</span>
-                  ) : (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
-                      Unavailable
-                    </span>
-                  )}
-                </div>
-                {!item.value && (
-                  <p className="text-[11px] text-gray-500 mt-1">{item.reason}</p>
+                <span className="font-semibold text-gray-800">{m.name}</span>
+                {m.val !== null ? (
+                  <span className="font-bold text-finora-emerald">{m.val}%</span>
+                ) : (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
+                    Unavailable (no verified history)
+                  </span>
                 )}
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Configurable Risk Limits & Snapshots */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card p-6 space-y-3">
+          <h3 className="text-sm font-bold text-gray-900">Configurable Risk Limits</h3>
+          <form onSubmit={(e) => void handleSaveLimits(e)} className="grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <label className="block text-[10px] text-gray-500 mb-1">Max Single (%)</label>
+              <input
+                type="number"
+                value={maxSingle}
+                onChange={(e) => setMaxSingle(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-gray-500 mb-1">Min Cash (%)</label>
+              <input
+                type="number"
+                value={minCash}
+                onChange={(e) => setMinCash(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-gray-500 mb-1">Max Equity (%)</label>
+              <input
+                type="number"
+                value={maxEquity}
+                onChange={(e) => setMaxEquity(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+              />
+            </div>
+            <button type="submit" className="col-span-3 btn-primary text-xs py-2">
+              Save Risk Limits
+            </button>
+          </form>
+        </div>
+
+        <div className="glass-card p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-gray-900">Historical Risk Snapshots</h3>
+            <button type="button" onClick={() => void handleSnapshot()} className="btn-secondary text-[11px] px-3 py-1.5">
+              Record Snapshot
+            </button>
+          </div>
+          {report.snapshots.length === 0 ? (
+            <p className="text-xs text-gray-500">No risk snapshots recorded yet.</p>
+          ) : (
+            <div className="space-y-1.5 text-xs">
+              {report.snapshots.slice(0, 5).map((s) => (
+                <div key={s.id} className="flex justify-between border-b border-gray-100 pb-1.5">
+                  <span>
+                    HHI {s.hhiScore} · Max {s.largestHoldingPct}% · Breaches {s.breaches.length}
+                  </span>
+                  <span className="text-[10px] text-gray-400">
+                    {new Date(s.createdAt).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
