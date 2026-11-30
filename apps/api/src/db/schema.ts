@@ -149,12 +149,19 @@ export const paperOrders = pgTable(
     orderType: varchar("order_type", { length: 16 }).notNull().default("MARKET"), // MARKET | LIMIT
     quantity: numeric("quantity", { precision: 18, scale: 6 }).notNull(),
     limitPrice: numeric("limit_price", { precision: 18, scale: 4 }),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }),
     status: varchar("status", { length: 24 }).notNull().default("PENDING"), // PENDING | FILLED | CANCELLED | REJECTED
     isIllustrative: boolean("is_illustrative").notNull().default(true),
     placedAt: timestamp("placed_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("paper_orders_portfolio_placed_idx").on(table.portfolioId, table.placedAt)],
+  (table) => [
+    index("paper_orders_portfolio_placed_idx").on(table.portfolioId, table.placedAt),
+    uniqueIndex("paper_orders_portfolio_idempotency_uidx").on(
+      table.portfolioId,
+      table.idempotencyKey,
+    ),
+  ],
 );
 
 // 8. Paper Transactions / Fills (immutable financial ledger)

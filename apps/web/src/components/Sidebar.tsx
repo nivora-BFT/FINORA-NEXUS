@@ -1,36 +1,36 @@
-import { useState } from "react";
+import { NavLink } from "react-router-dom";
 
 const NAV_SECTIONS = [
   {
     label: "MAIN",
     items: [
-      { id: "dashboard", icon: "📊", label: "Dashboard", active: true },
-      { id: "portfolio", icon: "💼", label: "Portfolio" },
-      { id: "markets", icon: "📈", label: "Markets" },
-      { id: "paper-trade", icon: "📝", label: "Paper Trading" },
+      { to: "/", icon: "📊", label: "Dashboard", end: true },
+      { to: "/portfolio", icon: "💼", label: "Portfolio" },
+      { to: "/paper-trading", icon: "📝", label: "Paper Trading" },
     ],
   },
   {
-    label: "WEALTH",
+    label: "WEALTH & LEDGER",
     items: [
-      { id: "goals", icon: "🎯", label: "Financial Goals" },
-      { id: "allocation", icon: "🧩", label: "Asset Allocation" },
-      { id: "tax", icon: "🏛️", label: "Tax Planning" },
+      { to: "/goals", icon: "🎯", label: "Financial Goals" },
+      { to: "/risk", icon: "🛡️", label: "Risk Analysis" },
+      { to: "/transactions", icon: "📒", label: "Transactions" },
+      { to: "/activity", icon: "📋", label: "Activity" },
     ],
   },
   {
     label: "AI & TOOLS",
-    items: [
-      { id: "ai-agent", icon: "🤖", label: "AI Wealth Agent" },
-      { id: "risk", icon: "🛡️", label: "Risk Analysis" },
-      { id: "reports", icon: "📋", label: "Reports" },
-    ],
+    items: [{ to: "/ai-agent", icon: "🤖", label: "AI Wealth Agent" }],
   },
 ];
 
-export function Sidebar({ mobile = false }: { mobile?: boolean }) {
-  const [activeId, setActiveId] = useState("dashboard");
-
+export function Sidebar({
+  mobile = false,
+  onNavigate,
+}: {
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <aside
       className={`${
@@ -50,7 +50,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 pb-6 space-y-6">
+      <nav className="flex-1 px-4 pb-6 space-y-6" aria-label="Main navigation">
         {NAV_SECTIONS.map((section) => (
           <div key={section.label}>
             <p className="px-4 pb-2 text-[10px] font-bold tracking-[1.5px] text-gray-500 uppercase">
@@ -58,14 +58,18 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             </p>
             <div className="space-y-0.5">
               {section.items.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveId(item.id)}
-                  className={`nav-item w-full ${activeId === item.id ? "active" : ""}`}
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `nav-item w-full ${isActive ? "active" : ""}`
+                  }
                 >
                   <span className="text-base">{item.icon}</span>
                   <span>{item.label}</span>
-                </button>
+                </NavLink>
               ))}
             </div>
           </div>
@@ -80,7 +84,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
           </div>
           <div>
             <p className="text-white text-sm font-semibold">Nivas B</p>
-            <p className="text-gray-500 text-[11px]">Premium Plan</p>
+            <p className="text-gray-500 text-[11px]">Paper / Demo Mode</p>
           </div>
         </div>
       </div>

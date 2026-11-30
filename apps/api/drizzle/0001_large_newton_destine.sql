@@ -1,0 +1,2 @@
+ALTER TABLE "paper_orders" ADD COLUMN "idempotency_key" varchar(128);--> statement-breakpoint
+CREATE UNIQUE INDEX "paper_orders_portfolio_idempotency_uidx" ON "paper_orders" USING btree ("portfolio_id","idempotency_key");

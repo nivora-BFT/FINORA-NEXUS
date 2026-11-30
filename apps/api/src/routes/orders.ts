@@ -11,8 +11,10 @@ const querySchema = z.object({
   portfolioId: z.string().uuid().optional(),
 });
 
+// Development/demo-only investor isolation header (not production authentication)
 const headerSchema = z.object({
   "x-investor-id": z.string().uuid().optional(),
+  "idempotency-key": z.string().trim().min(1).max(128).optional(),
 });
 
 const createOrderSchema = z.object({
@@ -22,6 +24,7 @@ const createOrderSchema = z.object({
   orderType: z.enum(["MARKET", "LIMIT"]).optional(),
   quantity: z.number().positive(),
   limitPrice: z.number().positive().optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
 });
 
 export async function orderRoutes(app: FastifyInstance) {
@@ -40,9 +43,14 @@ export async function orderRoutes(app: FastifyInstance) {
   app.post("/api/orders", async (req, reply) => {
     const body = createOrderSchema.parse(req.body);
     const headers = headerSchema.parse(req.headers);
-    const result = await placePaperOrder(body, headers["x-investor-id"]);
+    const idempotencyKey = body.idempotencyKey ?? headers["idempotency-key"];
 
-    return reply.code(201).send({
+    const result = await placePaperOrder(
+      { ...body, idempotencyKey },
+      headers["x-investor-id"],
+    );
+
+    return reply.code(result.deduplicated ? 200 : 201).send({
       success: true,
       data: result,
       timestamp: new Date().toISOString(),

@@ -387,4 +387,108 @@ describe("Phase 2A: Database & Persistent Portfolio Integration", () => {
     assert.equal(ownData.cashAvailable, 50_000);
     assert.equal(ownData.holdings.length, 0);
   });
+
+  it("9. prevents duplicate paper order execution via idempotencyKey", async () => {
+    const idempKey = `idem-${runId}-buy-2`;
+    const beforeCashRes = await app.inject({
+      method: "GET",
+      url: `/api/portfolio/cash?portfolioId=${portfolioAId}`,
+      headers: { "x-investor-id": investorAId },
+    });
+    const cashBefore = JSON.parse(beforeCashRes.payload).data.availableAmount;
+
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/orders",
+      headers: { "x-investor-id": investorAId },
+      payload: {
+        portfolioId: portfolioAId,
+        instrumentId: testInstrumentId,
+        side: "BUY",
+        orderType: "MARKET",
+        quantity: 2,
+        idempotencyKey: idempKey,
+      },
+    });
+    assert.equal(first.statusCode, 201);
+    const firstBody = JSON.parse(first.payload).data;
+    assert.equal(firstBody.deduplicated, false);
+
+    // Retry with identical idempotencyKey -> 200 deduplicated, same order ID, cash only deducted once
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/orders",
+      headers: { "x-investor-id": investorAId },
+      payload: {
+        portfolioId: portfolioAId,
+        instrumentId: testInstrumentId,
+        side: "BUY",
+        orderType: "MARKET",
+        quantity: 2,
+        idempotencyKey: idempKey,
+      },
+    });
+    assert.equal(second.statusCode, 200);
+    const secondBody = JSON.parse(second.payload).data;
+    assert.equal(secondBody.deduplicated, true);
+    assert.equal(secondBody.order.id, firstBody.order.id);
+
+    const afterCashRes = await app.inject({
+      method: "GET",
+      url: `/api/portfolio/cash?portfolioId=${portfolioAId}`,
+      headers: { "x-investor-id": investorAId },
+    });
+    assert.equal(JSON.parse(afterCashRes.payload).data.availableAmount, cashBefore - 2000);
+  });
+
+  it("10. updates financial goals safely with validation and cross-owner isolation", async () => {
+    const listRes = await app.inject({
+      method: "GET",
+      url: `/api/goals?portfolioId=${portfolioAId}`,
+      headers: { "x-investor-id": investorAId },
+    });
+    const goalId = JSON.parse(listRes.payload).data[0].id as string;
+
+    // Cross-owner update -> 403
+    const crossUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/goals/${goalId}`,
+      headers: { "x-investor-id": investorBId },
+      payload: { currentAmount: 250_000 },
+    });
+    assert.equal(crossUpdate.statusCode, 403);
+
+    // Invalid empty body -> 400
+    const badUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/goals/${goalId}`,
+      headers: { "x-investor-id": investorAId },
+      payload: {},
+    });
+    assert.equal(badUpdate.statusCode, 400);
+
+    // Valid update -> 200
+    const okUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/goals/${goalId}`,
+      headers: { "x-investor-id": investorAId },
+      payload: { currentAmount: 250_000, status: "active" },
+    });
+    assert.equal(okUpdate.statusCode, 200);
+    const updated = JSON.parse(okUpdate.payload).data;
+    assert.equal(updated.currentAmount, 250_000);
+    assert.equal(updated.progressPct, 50);
+  });
+
+  it("11. preserves seeded illustrative demo portfolio records untouched", async () => {
+    const demoRes = await app.inject({
+      method: "GET",
+      url: "/api/portfolio",
+    });
+    assert.equal(demoRes.statusCode, 200);
+    const demo = JSON.parse(demoRes.payload).data;
+    assert.equal(demo.isIllustrative, true);
+    assert.ok(demo.holdings.length >= 5);
+    assert.ok(demo.goals.length >= 3);
+  });
 });

@@ -266,6 +266,75 @@ export async function createGoal(
   });
 }
 
+export async function updateGoal(
+  goalId: string,
+  input: {
+    name?: string;
+    icon?: string;
+    targetAmount?: number;
+    currentAmount?: number;
+    targetDate?: string;
+    status?: FinancialGoal["status"];
+  },
+  investorId?: string,
+): Promise<FinancialGoal> {
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(financialGoals)
+      .where(eq(financialGoals.id, goalId))
+      .limit(1);
+
+    if (!existing) {
+      throw new AppError("Financial goal not found", 404);
+    }
+
+    const portfolio = await resolvePortfolio(existing.portfolioId, investorId);
+
+    const [updated] = await tx
+      .update(financialGoals)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.icon !== undefined ? { icon: input.icon } : {}),
+        ...(input.targetAmount !== undefined
+          ? { targetAmount: input.targetAmount.toFixed(2) }
+          : {}),
+        ...(input.currentAmount !== undefined
+          ? { currentAmount: input.currentAmount.toFixed(2) }
+          : {}),
+        ...(input.targetDate !== undefined ? { targetDate: input.targetDate } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(financialGoals.id, goalId))
+      .returning();
+
+    await tx.insert(portfolioActivity).values({
+      portfolioId: portfolio.id,
+      investorId: portfolio.investorId,
+      activityType: "GOAL_UPDATED",
+      title: "Financial Goal Updated",
+      description: `${updated.name} — ₹${Number(updated.currentAmount).toLocaleString("en-IN")} / ₹${Number(updated.targetAmount).toLocaleString("en-IN")}`,
+      isIllustrative: portfolio.isIllustrative,
+    });
+
+    const target = Number(updated.targetAmount);
+    const current = Number(updated.currentAmount);
+    return {
+      id: updated.id,
+      portfolioId: updated.portfolioId,
+      name: updated.name,
+      targetAmount: target,
+      currentAmount: current,
+      targetDate: updated.targetDate,
+      progressPct: target <= 0 ? 0 : Number(((current / target) * 100).toFixed(1)),
+      status: updated.status as FinancialGoal["status"],
+      icon: updated.icon,
+      isIllustrative: updated.isIllustrative,
+    };
+  });
+}
+
 export async function getPortfolioSummary(
   portfolioId?: string,
   investorId?: string,
@@ -437,12 +506,76 @@ export async function placePaperOrder(
     orderType?: OrderType;
     quantity: number;
     limitPrice?: number;
+    idempotencyKey?: string;
   },
   investorId?: string,
-): Promise<{ order: PaperOrder; transaction: PaperTransaction }> {
+): Promise<{ order: PaperOrder; transaction: PaperTransaction; deduplicated: boolean }> {
   const portfolio = await resolvePortfolio(input.portfolioId, investorId);
 
   return await db.transaction(async (tx) => {
+    // Idempotency check: prevent duplicate execution on retries / double-clicks
+    if (input.idempotencyKey) {
+      const [existingOrder] = await tx
+        .select()
+        .from(paperOrders)
+        .where(
+          and(
+            eq(paperOrders.portfolioId, portfolio.id),
+            eq(paperOrders.idempotencyKey, input.idempotencyKey),
+          ),
+        )
+        .limit(1);
+
+      if (existingOrder) {
+        const [existingInstrument] = await tx
+          .select()
+          .from(instruments)
+          .where(eq(instruments.id, existingOrder.instrumentId))
+          .limit(1);
+        const [existingTx] = await tx
+          .select()
+          .from(paperTransactions)
+          .where(eq(paperTransactions.orderId, existingOrder.id))
+          .limit(1);
+
+        if (existingInstrument && existingTx) {
+          return {
+            deduplicated: true,
+            order: {
+              id: existingOrder.id,
+              portfolioId: existingOrder.portfolioId,
+              instrumentId: existingOrder.instrumentId,
+              symbol: existingInstrument.symbol,
+              instrumentName: existingInstrument.name,
+              side: existingOrder.side as OrderSide,
+              orderType: existingOrder.orderType as OrderType,
+              quantity: Number(existingOrder.quantity),
+              limitPrice: existingOrder.limitPrice ? Number(existingOrder.limitPrice) : null,
+              status: existingOrder.status as OrderStatus,
+              isIllustrative: existingOrder.isIllustrative,
+              placedAt: existingOrder.placedAt.toISOString(),
+            },
+            transaction: {
+              id: existingTx.id,
+              orderId: existingTx.orderId,
+              portfolioId: existingTx.portfolioId,
+              instrumentId: existingTx.instrumentId,
+              symbol: existingInstrument.symbol,
+              instrumentName: existingInstrument.name,
+              side: existingTx.side as OrderSide,
+              quantity: Number(existingTx.quantity),
+              fillPrice: Number(existingTx.fillPrice),
+              grossAmount: Number(existingTx.grossAmount),
+              fees: Number(existingTx.fees),
+              netAmount: Number(existingTx.netAmount),
+              currency: existingTx.currency,
+              executedAt: existingTx.executedAt.toISOString(),
+            },
+          };
+        }
+      }
+    }
+
     const [instrument] = await tx
       .select()
       .from(instruments)
@@ -559,6 +692,7 @@ export async function placePaperOrder(
         orderType,
         quantity: input.quantity.toFixed(6),
         limitPrice: input.limitPrice !== undefined ? input.limitPrice.toFixed(4) : null,
+        idempotencyKey: input.idempotencyKey ?? null,
         status: "FILLED",
         isIllustrative: portfolio.isIllustrative,
       })
@@ -590,6 +724,7 @@ export async function placePaperOrder(
     });
 
     return {
+      deduplicated: false,
       order: {
         id: order.id,
         portfolioId: order.portfolioId,

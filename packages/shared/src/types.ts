@@ -117,6 +117,18 @@ export interface PortfolioActivity {
   createdAt: string;
 }
 
+/** Paper / reference instrument */
+export interface Instrument {
+  id: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  exchange: string;
+  currency: string;
+  referencePrice: number;
+  priceSource: string;
+}
+
 /** Portfolio summary */
 export interface PortfolioSummary {
   portfolioId: string;

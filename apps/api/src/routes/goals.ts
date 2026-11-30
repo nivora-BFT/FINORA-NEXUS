@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { createGoal, getGoals } from "../services/portfolioService.js";
+import { createGoal, getGoals, updateGoal } from "../services/portfolioService.js";
 
 const querySchema = z.object({
   portfolioId: z.string().uuid().optional(),
 });
 
+// Development/demo-only investor isolation header (not production authentication)
 const headerSchema = z.object({
   "x-investor-id": z.string().uuid().optional(),
 });
@@ -18,6 +19,26 @@ const createGoalSchema = z.object({
   currentAmount: z.number().min(0).optional(),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date"),
 });
+
+const updateGoalParamsSchema = z.object({
+  goalId: z.string().uuid(),
+});
+
+const updateGoalSchema = z
+  .object({
+    name: z.string().trim().min(1).max(140).optional(),
+    icon: z.string().trim().max(16).optional(),
+    targetAmount: z.number().positive().optional(),
+    currentAmount: z.number().min(0).optional(),
+    targetDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date")
+      .optional(),
+    status: z.enum(["active", "completed", "paused"]).optional(),
+  })
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: "At least one field must be provided to update",
+  });
 
 export async function goalRoutes(app: FastifyInstance) {
   app.get("/api/goals", async (req, reply) => {
@@ -40,6 +61,19 @@ export async function goalRoutes(app: FastifyInstance) {
     return reply.code(201).send({
       success: true,
       data: created,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.patch("/api/goals/:goalId", async (req, reply) => {
+    const params = updateGoalParamsSchema.parse(req.params);
+    const body = updateGoalSchema.parse(req.body);
+    const headers = headerSchema.parse(req.headers);
+    const updated = await updateGoal(params.goalId, body, headers["x-investor-id"]);
+
+    return reply.send({
+      success: true,
+      data: updated,
       timestamp: new Date().toISOString(),
     });
   });
