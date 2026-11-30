@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from "react";
-import type {
-  FinancialPageContext,
-  RobotExpression,
-} from "../../context/FinancialContextProvider";
+import type { FinancialPageContext } from "../../context/FinancialContextProvider";
 import { sendAiChat } from "../../lib/api";
-import { ROBOT_SPRITE_MAP } from "./robotAssets";
 
 interface ChatMessage {
   id: string;
@@ -15,39 +11,35 @@ interface ChatMessage {
 
 interface RobotAssistantPanelProps {
   pageContext: FinancialPageContext;
-  expression: RobotExpression;
-  onExpressionChange: (expr: RobotExpression) => void;
+  onStateChange?: (next: "thinking" | "speaking" | "offline" | "idle") => void;
   onClose: () => void;
   onHideRobot: () => void;
+  className?: string;
 }
 
 export function RobotAssistantPanel({
   pageContext,
-  expression,
-  onExpressionChange,
+  onStateChange,
   onClose,
   onHideRobot,
+  className = "",
 }: RobotAssistantPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
 
-  const sprite = ROBOT_SPRITE_MAP[expression] ?? ROBOT_SPRITE_MAP.happy;
-
   async function askQuestion(questionText: string) {
     const trimmed = questionText.trim();
     if (!trimmed || loading) return;
 
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      content: trimmed,
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: "user", content: trimmed },
+    ]);
     setInput("");
     setLoading(true);
-    onExpressionChange("thinking");
+    onStateChange?.("thinking");
 
     try {
       const res = await sendAiChat({
@@ -64,7 +56,7 @@ export function RobotAssistantPanel({
       if (res.conversationId) {
         setConversationId(res.conversationId);
       }
-      onExpressionChange(res.connected ? "presenting" : "surprised");
+      onStateChange?.(res.connected ? "speaking" : "offline");
       setMessages((prev) => [
         ...prev,
         {
@@ -77,7 +69,7 @@ export function RobotAssistantPanel({
         },
       ]);
     } catch (err) {
-      onExpressionChange("surprised");
+      onStateChange?.("offline");
       setMessages((prev) => [
         ...prev,
         {
@@ -101,11 +93,11 @@ export function RobotAssistantPanel({
 
   return (
     <div
-      className="w-[calc(100vw-2rem)] sm:w-[390px] max-h-[75vh] flex flex-col rounded-2xl border overflow-hidden shadow-2xl finora-robot-enter"
+      className={`w-[calc(100vw-2rem)] sm:w-[370px] flex flex-col rounded-2xl border overflow-hidden shadow-2xl finora-robot-enter ${className}`}
       style={{
         background: "var(--bg-surface-solid)",
-        borderColor: "rgba(0, 201, 245, 0.38)",
-        boxShadow: "0 20px 56px rgba(6, 17, 47, 0.55)",
+        borderColor: "rgba(0, 201, 245, 0.36)",
+        boxShadow: "0 20px 56px rgba(6, 17, 47, 0.52)",
       }}
       role="dialog"
       aria-label="Finora AI Assistant"
@@ -114,24 +106,19 @@ export function RobotAssistantPanel({
       <div
         className="px-4 py-3 flex items-center justify-between gap-2 border-b"
         style={{
-          background: "linear-gradient(135deg, #06112F 0%, #071B49 60%, #0757C8 100%)",
+          background:
+            "linear-gradient(135deg, #06112F 0%, #071B49 60%, #0757C8 100%)",
           borderColor: "rgba(0, 201, 245, 0.28)",
         }}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 rounded-xl bg-[#F4F8FF]/95 p-1 flex items-center justify-center flex-shrink-0">
-            <img
-              src={sprite.src}
-              alt="Finora AI"
-              className="h-full w-full object-contain"
-            />
-          </div>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#00C9F5] animate-pulse flex-shrink-0" />
           <div className="min-w-0">
             <p className="text-xs font-bold text-white truncate">
-              Finora AI Companion
+              Finora AI Assistant
             </p>
             <p className="text-[10px] text-[#8DEEFF] truncate">
-              Context: {pageContext.pageTitle} · {sprite.label}
+              Grounded in {pageContext.pageTitle}
             </p>
           </div>
         </div>
@@ -139,7 +126,6 @@ export function RobotAssistantPanel({
           <button
             type="button"
             onClick={onHideRobot}
-            title="Hide robot companion"
             className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#8DEEFF] hover:bg-white/10"
           >
             Hide
@@ -156,39 +142,20 @@ export function RobotAssistantPanel({
         </div>
       </div>
 
-      {/* Live Page Context Pills */}
-      {pageContext.highlights.length > 0 && (
-        <div
-          className="px-3.5 py-2 border-b flex flex-wrap gap-1.5"
-          style={{
-            background: "var(--bg-surface-subtle)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          {pageContext.highlights.slice(0, 3).map((item) => (
-            <span
-              key={item}
-              className="text-[10px] font-medium px-2 py-0.5 rounded-full border"
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 min-h-[200px] max-h-[300px]">
+        {messages.length === 0 ? (
+          <div className="space-y-2">
+            <div
+              className="rounded-xl p-3 text-xs leading-relaxed border"
               style={{
-                borderColor: "rgba(0, 201, 245, 0.25)",
+                background: "var(--bg-surface-subtle)",
+                borderColor: "var(--border-subtle)",
                 color: "var(--text-secondary)",
               }}
             >
-              {item}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-[210px] max-h-[340px]">
-        {messages.length === 0 ? (
-          <div className="space-y-2.5">
-            <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Hi! I&apos;m grounded in your real Finora PostgreSQL paper portfolio and{" "}
-              <strong className="text-[#00C9F5]">{pageContext.pageTitle}</strong>{" "}
-              context. Ask anything or pick a prompt:
-            </p>
+              Hello! I&apos;m your Finora AI assistant. How can I help you today?
+            </div>
             <div className="space-y-1.5">
               {pageContext.suggestedQuestions.map((q) => (
                 <button
@@ -233,7 +200,10 @@ export function RobotAssistantPanel({
                 {m.content}
               </div>
               {m.meta && (
-                <span className="text-[10px] mt-1 px-1" style={{ color: "var(--text-muted)" }}>
+                <span
+                  className="text-[10px] mt-1 px-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   {m.meta}
                 </span>
               )}
@@ -257,7 +227,7 @@ export function RobotAssistantPanel({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`Ask about ${pageContext.pageTitle}...`}
+          placeholder="Ask me anything..."
           disabled={loading}
           className="finora-input flex-1 text-xs py-2"
         />

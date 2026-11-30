@@ -4,22 +4,64 @@ import {
   pickNextRobotAnchor,
   type RobotAnchor,
 } from "./robotAnchors";
+import type { RobotAnimationClip } from "./three/ThreeRobotCanvas";
+import type { RobotFaceMood } from "./three/robotFaceTexture";
 
 export type RobotState =
-  | "IDLE"
+  | "HIDDEN"
   | "PEEKING"
-  | "GREETING"
+  | "CLICKED"
+  | "APPEARING"
+  | "STANDING"
+  | "IDLE"
+  | "LISTENING"
   | "THINKING"
-  | "ANSWERING"
-  | "PRESENTING"
+  | "SPEAKING"
+  | "POINTING"
+  | "EXPLAINING"
+  | "CELEBRATING"
+  | "WALKING"
+  | "TURNING"
   | "HIDING"
-  | "RELOCATING"
   | "MINIMIZED"
-  | "PANEL_OPEN"
-  | "ERROR"
-  | "OFFLINE";
+  | "OFFLINE"
+  | "ERROR";
 
 const HIDDEN_STORAGE_KEY = "finora-robot-hidden";
+
+export function mapStateTo3DClip(state: RobotState): {
+  clip: RobotAnimationClip;
+  mood: RobotFaceMood;
+} {
+  switch (state) {
+    case "APPEARING":
+    case "STANDING":
+      return { clip: "appear", mood: "happy" };
+    case "LISTENING":
+      return { clip: "turn", mood: "listening" };
+    case "THINKING":
+      return { clip: "thinking", mood: "thinking" };
+    case "SPEAKING":
+      return { clip: "explain", mood: "speaking" };
+    case "EXPLAINING":
+      return { clip: "explain", mood: "happy" };
+    case "POINTING":
+      return { clip: "point", mood: "happy" };
+    case "CELEBRATING":
+      return { clip: "celebrate", mood: "excited" };
+    case "WALKING":
+      return { clip: "walk", mood: "happy" };
+    case "TURNING":
+      return { clip: "turn", mood: "happy" };
+    case "HIDING":
+      return { clip: "hide", mood: "winking" };
+    case "OFFLINE":
+    case "ERROR":
+      return { clip: "idle", mood: "surprised" };
+    default:
+      return { clip: "idle", mood: "happy" };
+  }
+}
 
 export function useRobotStateMachine() {
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
@@ -43,9 +85,7 @@ export function useRobotStateMachine() {
       return "PEEKING";
     }
   });
-  const [isBlinking, setIsBlinking] = useState(false);
   const timerRef = useRef<number | null>(null);
-  const blinkTimerRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
     if (timerRef.current !== null) {
@@ -54,7 +94,6 @@ export function useRobotStateMachine() {
     }
   }, []);
 
-  // Track viewport resize cleanly
   useEffect(() => {
     const onResize = () => {
       const w = window.innerWidth;
@@ -71,55 +110,34 @@ export function useRobotStateMachine() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Transition PEEKING -> IDLE after peek-in animation
-  useEffect(() => {
-    if (state !== "PEEKING") return;
-    clearTimers();
-    timerRef.current = window.setTimeout(() => {
-      setState("IDLE");
-    }, 520);
-    return clearTimers;
-  }, [state, clearTimers]);
-
-  // Subtle periodic blink in IDLE without rapid flickering
-  useEffect(() => {
-    if (state !== "IDLE") {
-      setIsBlinking(false);
-      return;
-    }
-    const scheduleBlink = () => {
-      blinkTimerRef.current = window.setTimeout(() => {
-        setIsBlinking(true);
-        blinkTimerRef.current = window.setTimeout(() => {
-          setIsBlinking(false);
-          scheduleBlink();
-        }, 320);
-      }, 6500);
-    };
-    scheduleBlink();
-    return () => {
-      if (blinkTimerRef.current !== null) {
-        window.clearTimeout(blinkTimerRef.current);
-        blinkTimerRef.current = null;
-      }
-    };
-  }, [state]);
-
   useEffect(() => clearTimers, [clearTimers]);
 
-  const openPanel = useCallback(() => {
-    if (state === "HIDING" || state === "RELOCATING") return;
+  const isModeB =
+    state !== "HIDDEN" &&
+    state !== "PEEKING" &&
+    state !== "MINIMIZED" &&
+    state !== "HIDING";
+
+  /** Mode A (Peeking) -> Mode B (Active Full-Body 3D Robot) */
+  const activateFullBody = useCallback(() => {
+    if (state === "HIDING") return;
     clearTimers();
-    setState("PANEL_OPEN");
+    setState("CLICKED");
+    timerRef.current = window.setTimeout(() => {
+      setState("APPEARING");
+      timerRef.current = window.setTimeout(() => {
+        setState("IDLE");
+      }, 650);
+    }, 180);
   }, [state, clearTimers]);
 
-  const hideAndRelocate = useCallback(
-    (mode: "minimize" | "repeek") => {
-      if (state === "HIDING" || state === "RELOCATING") return;
+  /** Mode B -> Mode A (Walk/turn/hide -> relocate to different safe anchor -> peek) */
+  const returnToPeeking = useCallback(
+    (mode: "minimize" | "repeek" = "repeek") => {
+      if (state === "HIDING") return;
       clearTimers();
       setState("HIDING");
       timerRef.current = window.setTimeout(() => {
-        setState("RELOCATING");
         const nextAnchor = pickNextRobotAnchor(anchors, currentAnchor.id);
         setCurrentAnchor(nextAnchor);
         if (mode === "minimize") {
@@ -130,11 +148,9 @@ export function useRobotStateMachine() {
           }
           setState("MINIMIZED");
         } else {
-          timerRef.current = window.setTimeout(() => {
-            setState("PEEKING");
-          }, 120);
+          setState("PEEKING");
         }
-      }, 420);
+      }, 520);
     },
     [state, anchors, currentAnchor.id, clearTimers],
   );
@@ -150,21 +166,41 @@ export function useRobotStateMachine() {
     setState("PEEKING");
   }, [anchors, clearTimers]);
 
-  const setAiActivityState = useCallback(
-    (next: "THINKING" | "ANSWERING" | "PRESENTING" | "OFFLINE" | "ERROR") => {
-      setState(next);
+  const triggerGesture = useCallback(
+    (
+      gesture:
+        | "LISTENING"
+        | "THINKING"
+        | "SPEAKING"
+        | "POINTING"
+        | "EXPLAINING"
+        | "CELEBRATING"
+        | "WALKING"
+        | "TURNING"
+        | "OFFLINE"
+        | "ERROR"
+        | "IDLE",
+      autoReturnMs?: number,
+    ) => {
+      clearTimers();
+      setState(gesture);
+      if (autoReturnMs) {
+        timerRef.current = window.setTimeout(() => {
+          setState("IDLE");
+        }, autoReturnMs);
+      }
     },
-    [],
+    [clearTimers],
   );
 
   return {
     state,
+    isModeB,
     currentAnchor,
     viewportWidth,
-    isBlinking,
-    openPanel,
-    hideAndRelocate,
+    activateFullBody,
+    returnToPeeking,
     restoreFromMinimized,
-    setAiActivityState,
+    triggerGesture,
   };
 }

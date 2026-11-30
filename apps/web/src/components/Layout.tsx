@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { fetchAuthMe, fetchMarketWatch } from "../lib/api";
 import { Sidebar } from "./Sidebar";
 import { FinoraBrandLogo } from "./FinoraBrandLogo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -23,7 +24,12 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
 
 export function Layout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [marketOpen, setMarketOpen] = useState<boolean | null>(null);
+  const [userLabel, setUserLabel] = useState("Paper Investor");
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   const meta = ROUTE_META[pathname] ?? {
     title: "Finora",
     subtitle: "AI Wealth Intelligence",
@@ -32,6 +38,37 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = `${meta.title} — Finora`;
   }, [meta.title]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchMarketWatch()
+      .then((res) => {
+        if (!cancelled) setMarketOpen(res.marketOpen);
+      })
+      .catch(() => {
+        if (!cancelled) setMarketOpen(null);
+      });
+    void fetchAuthMe()
+      .then((me) => {
+        if (!cancelled && me?.investor?.fullName) {
+          setUserLabel(me.investor.fullName);
+        } else if (!cancelled && me?.investor?.email) {
+          setUserLabel(me.investor.email.split("@")[0]);
+        }
+      })
+      .catch(() => {
+        // Keep Paper Investor default
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function handleSearch(e: FormEvent) {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    navigate(q ? `/market-watch?q=${encodeURIComponent(q)}` : "/market-watch");
+  }
 
   return (
     <div className="min-h-screen flex overflow-x-hidden finora-telemetry-grid relative">
@@ -45,7 +82,7 @@ export function Layout({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex-1 lg:ml-64 flex flex-col min-w-0 relative">
-        {/* Topbar */}
+        {/* Futuristic Topbar */}
         <header
           className="sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3"
           style={{
@@ -53,7 +90,7 @@ export function Layout({ children }: { children: ReactNode }) {
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="flex items-center justify-between gap-3 max-w-[1440px] mx-auto">
+          <div className="flex items-center justify-between gap-3 max-w-[1540px] mx-auto">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -70,42 +107,92 @@ export function Layout({ children }: { children: ReactNode }) {
               <div className="lg:hidden">
                 <FinoraBrandLogo size="sm" />
               </div>
-              <div className="min-w-0 hidden sm:block lg:block">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
-                    {meta.title}
-                  </h1>
-                  <span className="hidden xl:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#00C9F5]/10 text-[#00C9F5] border border-[#00C9F5]/25">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#00C9F5] animate-pulse" />
-                    COMMAND CENTER
-                  </span>
-                </div>
-                <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
-                  {meta.subtitle}
-                </p>
-              </div>
+
+              {/* Search stocks & funds */}
+              <form
+                onSubmit={handleSearch}
+                className="hidden md:flex items-center gap-2 rounded-xl px-3 py-1.5 border w-64 xl:w-80 transition-colors focus-within:border-[#00C9F5]"
+                style={{
+                  background: "var(--bg-input)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-xs opacity-70" aria-hidden="true">
+                  🔍
+                </span>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search stocks, funds..."
+                  className="bg-transparent border-none outline-none text-xs w-full"
+                  style={{ color: "var(--text-primary)" }}
+                />
+              </form>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              {/* Genuine Market Status Pill */}
               <span
-                className="hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border"
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border"
                 style={{
-                  background: "rgba(245, 185, 40, 0.12)",
-                  borderColor: "rgba(245, 185, 40, 0.35)",
-                  color: "#F5B928",
+                  background:
+                    marketOpen === true
+                      ? "rgba(16, 185, 129, 0.12)"
+                      : "rgba(245, 185, 40, 0.12)",
+                  borderColor:
+                    marketOpen === true
+                      ? "rgba(16, 185, 129, 0.35)"
+                      : "rgba(245, 185, 40, 0.35)",
+                  color: marketOpen === true ? "#34d399" : "#F5B928",
                 }}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#F5B928]" />
-                Paper Mode · INR
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    marketOpen === true ? "bg-emerald-400 animate-pulse" : "bg-[#F5B928]"
+                  }`}
+                />
+                {marketOpen === true
+                  ? "Markets Open · Ref/Feed"
+                  : "Paper Mode · Delayed/Ref"}
               </span>
+
               <ThemeToggle />
+
+              <Link
+                to="/activity"
+                aria-label="Activity notifications"
+                title="Activity & Audit Trail"
+                className="hidden sm:inline-flex items-center justify-center h-8 w-8 rounded-xl border text-xs transition-colors hover:border-[#00C9F5]"
+                style={{
+                  background: "var(--bg-surface-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                🔔
+              </Link>
+
+              <Link
+                to="/auth"
+                className="hidden sm:inline-flex items-center gap-2 rounded-full pl-1.5 pr-3 py-1 border text-xs font-semibold transition-colors hover:border-[#00C9F5]"
+                style={{
+                  background: "var(--bg-surface-elevated)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <span className="h-6 w-6 rounded-full bg-gradient-to-br from-[#0757C8] to-[#00C9F5] text-white text-[10px] font-bold flex items-center justify-center">
+                  {userLabel.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="max-w-[110px] truncate">{userLabel}</span>
+              </Link>
             </div>
           </div>
-          <div className="finora-data-line mt-2.5 -mb-3 opacity-70" />
+          <div className="finora-data-line mt-2.5 -mb-3 opacity-75" />
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 max-w-[1540px] w-full mx-auto">
           <div key={pathname} className="animate-fade-in">
             {children}
           </div>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { PortfolioPerformanceResponse } from "@finora/shared";
 import {
   AreaChart,
@@ -11,20 +12,42 @@ import {
 import { useTheme } from "../context/ThemeContext";
 import { formatInrCompact } from "../lib/api";
 
+const TIMEFRAMES = ["1M", "3M", "6M", "1Y", "ALL"] as const;
+type Timeframe = (typeof TIMEFRAMES)[number];
+
 export function PortfolioChart({
   performance,
 }: {
   performance?: PortfolioPerformanceResponse | null;
 }) {
   const { isDark } = useTheme();
+  const [timeframe, setTimeframe] = useState<Timeframe>("6M");
+
   const hasVerified =
-    Boolean(performance?.hasVerifiedHistory) && (performance?.series.length ?? 0) >= 2;
-  const chartData = hasVerified && performance
+    Boolean(performance?.hasVerifiedHistory) &&
+    (performance?.series.length ?? 0) >= 2;
+
+  const fullVerified = hasVerified && performance
     ? performance.series.map((p) => ({
         date: p.date,
         value: p.totalValue,
         benchmark: p.holdingsValue,
       }))
+    : [];
+
+  const sliceCount =
+    timeframe === "1M"
+      ? 30
+      : timeframe === "3M"
+        ? 90
+        : timeframe === "6M"
+          ? 180
+          : timeframe === "1Y"
+            ? 365
+            : fullVerified.length;
+
+  const chartData = hasVerified
+    ? fullVerified.slice(-Math.max(2, sliceCount))
     : [
         { date: "T-5", value: 940000, benchmark: 925000 },
         { date: "T-4", value: 962000, benchmark: 938000 },
@@ -41,19 +64,33 @@ export function PortfolioChart({
           <h3 className="text-sm font-bold">Portfolio Performance</h3>
           <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
             {hasVerified
-              ? "Verified portfolio valuation snapshots vs Nifty 50 benchmark"
+              ? "Verified portfolio valuation snapshots vs holdings basis"
               : "Illustrative curve — snapshots accumulate as you trade"}
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#00C9F5]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#00C9F5]" />
-            Portfolio
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#F5B928]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F5B928]" />
-            Benchmark
-          </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div
+            className="inline-flex rounded-xl p-0.5 border"
+            style={{
+              background: "var(--bg-surface-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            {TIMEFRAMES.map((tf) => (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => setTimeframe(tf)}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+                  timeframe === tf
+                    ? "bg-[#087BEE] text-white shadow-sm"
+                    : "hover:text-[#00C9F5]"
+                }`}
+              >
+                {tf}
+              </button>
+            ))}
+          </div>
           <span
             className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border"
             style={{
@@ -71,12 +108,12 @@ export function PortfolioChart({
         </div>
       </div>
 
-      <div className="h-64 w-full">
+      <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="finoraPortfolioFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#00C9F5" stopOpacity={0.34} />
+                <stop offset="5%" stopColor="#00C9F5" stopOpacity={0.36} />
                 <stop offset="95%" stopColor="#087BEE" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="finoraBenchmarkFill" x1="0" y1="0" x2="0" y2="1">
@@ -104,7 +141,7 @@ export function PortfolioChart({
             <Tooltip
               formatter={(value: number, name: string) => [
                 formatInrCompact(Number(value)),
-                name === "value" ? "Portfolio" : "Benchmark",
+                name === "value" ? "Portfolio" : "Holdings",
               ]}
               contentStyle={{
                 backgroundColor: isDark ? "#071B49" : "#FFFFFF",
