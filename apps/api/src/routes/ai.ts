@@ -15,11 +15,21 @@ const headerSchema = z.object({
   "x-investor-id": z.string().uuid().optional(),
 });
 
+const pageContextSchema = z
+  .object({
+    route: z.string().max(120).optional(),
+    pageTitle: z.string().max(120).optional(),
+    summary: z.string().max(600).optional(),
+    highlights: z.array(z.string().max(240)).max(8).optional(),
+  })
+  .optional();
+
 const chatSchema = z.object({
   portfolioId: z.string().uuid().optional(),
   conversationId: z.string().uuid().optional(),
   message: z.string().trim().min(1).max(1500),
   persistHistory: z.boolean().optional(),
+  pageContext: pageContextSchema,
 });
 
 const convParamsSchema = z.object({

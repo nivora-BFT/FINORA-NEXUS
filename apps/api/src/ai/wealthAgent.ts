@@ -140,6 +140,12 @@ export async function chatWithWealthAgent(
     conversationId?: string;
     message: string;
     persistHistory?: boolean;
+    pageContext?: {
+      route?: string;
+      pageTitle?: string;
+      summary?: string;
+      highlights?: string[];
+    };
   },
   investorId?: string,
   provider: AIProvider = defaultAiProvider,
@@ -173,6 +179,13 @@ export async function chatWithWealthAgent(
     "",
     "VERIFIED FACT SHEET (JSON):",
     JSON.stringify(factSheet),
+    ...(input.pageContext
+      ? [
+          "",
+          "ACTIVE UI PAGE CONTEXT:",
+          JSON.stringify(input.pageContext),
+        ]
+      : []),
   ].join("\n");
 
   let replyText: string;

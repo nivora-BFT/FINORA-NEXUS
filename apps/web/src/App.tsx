@@ -1,6 +1,9 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { FinoraRobot } from "./components/robot/FinoraRobot";
+import { FinancialContextProvider } from "./context/FinancialContextProvider";
+import { ThemeProvider } from "./context/ThemeContext";
 
 const Dashboard = lazy(() =>
   import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })),
@@ -56,28 +59,33 @@ function RouteFallback() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Layout>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/portfolio" element={<PortfolioPage />} />
-            <Route path="/market-watch" element={<MarketWatchPage />} />
-            <Route path="/paper-trading" element={<PaperTradingPage />} />
-            <Route path="/goals" element={<GoalsPage />} />
-            <Route path="/strategy" element={<StrategyPage />} />
-            <Route path="/risk" element={<RiskAnalysisPage />} />
-            <Route path="/transactions" element={<TransactionsPage />} />
-            <Route path="/activity" element={<ActivityPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/ai-agent" element={<AIAgentPage />} />
-            <Route path="/agent-control" element={<AgentControlPage />} />
-            <Route path="/onboarding" element={<OnboardingPage />} />
-            <Route path="/auth" element={<AuthPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </Layout>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <FinancialContextProvider>
+          <Layout>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/portfolio" element={<PortfolioPage />} />
+                <Route path="/market-watch" element={<MarketWatchPage />} />
+                <Route path="/paper-trading" element={<PaperTradingPage />} />
+                <Route path="/goals" element={<GoalsPage />} />
+                <Route path="/strategy" element={<StrategyPage />} />
+                <Route path="/risk" element={<RiskAnalysisPage />} />
+                <Route path="/transactions" element={<TransactionsPage />} />
+                <Route path="/activity" element={<ActivityPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/ai-agent" element={<AIAgentPage />} />
+                <Route path="/agent-control" element={<AgentControlPage />} />
+                <Route path="/onboarding" element={<OnboardingPage />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </Layout>
+          <FinoraRobot />
+        </FinancialContextProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

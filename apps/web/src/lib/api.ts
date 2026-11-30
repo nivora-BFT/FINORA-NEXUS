@@ -131,11 +131,19 @@ export function fetchAiConversations(): Promise<AiConversationItem[]> {
   return requestApi<AiConversationItem[]>("/api/ai/conversations");
 }
 
+export interface AiPageContextPayload {
+  route?: string;
+  pageTitle?: string;
+  summary?: string;
+  highlights?: string[];
+}
+
 export function sendAiChat(payload: {
   portfolioId?: string;
   conversationId?: string;
   message: string;
   persistHistory?: boolean;
+  pageContext?: AiPageContextPayload;
 }): Promise<AiChatResponse> {
   return requestApi<AiChatResponse>("/api/ai/chat", {
     method: "POST",

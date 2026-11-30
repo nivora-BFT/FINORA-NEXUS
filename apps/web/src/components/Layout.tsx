@@ -1,30 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
+import { FinoraBrandLogo } from "./FinoraBrandLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
 const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Dashboard", subtitle: "Wealth Overview" },
-  "/portfolio": { title: "Portfolio", subtitle: "Holdings, Cash & Allocation" },
-  "/market-watch": { title: "Market Watch", subtitle: "Provider-Transparent Feed Engine" },
-  "/paper-trading": { title: "Paper Trading", subtitle: "Simulated Execution Only" },
-  "/goals": { title: "Financial Goals", subtitle: "Goal Tracking & Updates" },
-  "/strategy": { title: "Strategy Architect", subtitle: "Deterministic Planning & Allocation" },
-  "/risk": { title: "Risk Analysis", subtitle: "Concentration & Exposure" },
-  "/transactions": { title: "Transactions", subtitle: "Immutable Fill Ledger" },
-  "/activity": { title: "Activity", subtitle: "Portfolio Audit Log" },
-  "/reports": { title: "Reports & Audit", subtitle: "Paper Statements & Exports" },
-  "/ai-agent": { title: "AI Wealth Agent", subtitle: "Local Ollama Assistant" },
-  "/agent-control": { title: "Mandate & Control", subtitle: "Paper Agent Approvals" },
-  "/onboarding": { title: "Investor Profile", subtitle: "Onboarding & Risk Capacity" },
-  "/auth": { title: "Account & Security", subtitle: "Session & Authentication" },
+  "/": { title: "Wealth Dashboard", subtitle: "Finora Multi-Asset Command Center" },
+  "/portfolio": { title: "Portfolio & Holdings", subtitle: "Positions, allocation & unrealized P&L" },
+  "/market-watch": { title: "Market Watch", subtitle: "Tracked NSE equities, ETFs & mutual funds" },
+  "/paper-trading": { title: "Paper Trading", subtitle: "Simulated INR order execution" },
+  "/goals": { title: "Financial Goals", subtitle: "Target milestones & SIP projections" },
+  "/strategy": { title: "Strategy & Simulation", subtitle: "Rebalance & SIP what-if simulator" },
+  "/risk": { title: "Risk & Guardrails", subtitle: "Concentration, volatility & policy checks" },
+  "/transactions": { title: "Transactions", subtitle: "Executed paper orders & ledger entries" },
+  "/activity": { title: "Activity Ledger", subtitle: "Audit trail & recent portfolio events" },
+  "/reports": { title: "Reports & Analytics", subtitle: "Performance & risk exportable insights" },
+  "/ai-agent": { title: "AI Wealth Agent", subtitle: "Local Ollama wealth intelligence" },
+  "/agent-control": { title: "Agent Control", subtitle: "Policy limits & autonomous guardrails" },
+  "/onboarding": { title: "Investor Onboarding", subtitle: "Risk profile & initial paper capital" },
+  "/auth": { title: "Account & Auth", subtitle: "Local session & security settings" },
 };
 
-export function Layout({ children }: { children: React.ReactNode }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const location = useLocation();
-  const meta = ROUTE_META[location.pathname] ?? {
+export function Layout({ children }: { children: ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { pathname } = useLocation();
+  const meta = ROUTE_META[pathname] ?? {
     title: "Finora",
-    subtitle: "Wealth Management",
+    subtitle: "AI Wealth Intelligence",
   };
 
   useEffect(() => {
@@ -32,69 +34,71 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [meta.title]);
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
-      {/* Desktop sidebar */}
-      <Sidebar />
+    <div className="min-h-screen flex overflow-x-hidden">
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Mobile sidebar overlay */}
-      {mobileMenuOpen && (
+      {sidebarOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            className="w-[260px] h-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Sidebar mobile onNavigate={() => setMobileMenuOpen(false)} />
-          </div>
-        </div>
+          className="fixed inset-0 bg-[#06112F]/70 backdrop-blur-sm z-30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
       )}
 
-      {/* Main content area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 h-16 flex items-center justify-between px-4 md:px-8 border-b border-gray-200/80 bg-white/80 backdrop-blur-xl">
-          <div className="flex items-center gap-3">
-            {/* Mobile menu toggle */}
-            <button
-              className="lg:hidden p-2 rounded-xl border border-gray-200 bg-white"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle menu"
-            >
-              <svg
-                className="w-5 h-5 text-gray-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
+      <div className="flex-1 lg:ml-64 flex flex-col min-w-0">
+        {/* Topbar */}
+        <header
+          className="sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3.5"
+          style={{
+            background: "var(--bg-topbar)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-3 max-w-[1440px] mx-auto">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden rounded-xl p-2 border transition-colors"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-gray-900">{meta.title}</span>
-              <span className="hidden sm:inline text-gray-400">·</span>
-              <span className="hidden sm:inline text-xs text-gray-500">
-                {meta.subtitle}
-              </span>
+                ☰
+              </button>
+              <div className="lg:hidden">
+                <FinoraBrandLogo variant="compact" />
+              </div>
+              <div className="min-w-0 hidden sm:block lg:block">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
+                  {meta.title}
+                </h1>
+                <p className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
+                  {meta.subtitle}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
-              ⚡ Paper / Illustrative
-            </span>
+            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              <span
+                className="hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border"
+                style={{
+                  background: "rgba(245, 185, 40, 0.12)",
+                  borderColor: "rgba(245, 185, 40, 0.35)",
+                  color: "#F5B928",
+                }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F5B928]" />
+                Paper Mode · INR
+              </span>
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 p-4 md:p-8 max-w-[1500px] mx-auto w-full">
+        {/* Main Workspace */}
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>
