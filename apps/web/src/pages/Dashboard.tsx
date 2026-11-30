@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PortfolioActivity, PortfolioSummary } from "@finora/shared";
+import type {
+  PortfolioActivity,
+  PortfolioPerformanceResponse,
+  PortfolioSummary,
+} from "@finora/shared";
 import {
   fetchPortfolioActivity,
+  fetchPortfolioPerformance,
   fetchPortfolioSummary,
   formatInrCompact,
 } from "../lib/api";
@@ -16,6 +21,7 @@ import { ActivityFeed } from "../components/ActivityFeed";
 export function Dashboard() {
   const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
   const [activities, setActivities] = useState<PortfolioActivity[]>([]);
+  const [performance, setPerformance] = useState<PortfolioPerformanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,12 +29,14 @@ export function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const [summary, activityList] = await Promise.all([
+      const [summary, activityList, perf] = await Promise.all([
         fetchPortfolioSummary(),
         fetchPortfolioActivity(),
+        fetchPortfolioPerformance(),
       ]);
       setPortfolio(summary);
       setActivities(activityList);
+      setPerformance(perf);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load portfolio data");
     } finally {
@@ -146,7 +154,7 @@ export function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Left column — 3/5 */}
         <div className="lg:col-span-3 space-y-6">
-          <PortfolioChart />
+          <PortfolioChart performance={performance} />
           <HoldingsTable holdings={portfolio.holdings} />
         </div>
 

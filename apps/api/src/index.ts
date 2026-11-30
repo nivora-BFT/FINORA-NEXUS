@@ -6,6 +6,7 @@ import { healthRoutes } from "./routes/health.js";
 import { portfolioRoutes } from "./routes/portfolio.js";
 import { goalRoutes } from "./routes/goals.js";
 import { orderRoutes } from "./routes/orders.js";
+import { marketDataRoutes } from "./routes/marketData.js";
 import { AppError } from "./services/portfolioService.js";
 
 export async function buildApp(options: { logger?: boolean } = {}) {
@@ -40,6 +41,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
   await app.register(portfolioRoutes);
   await app.register(goalRoutes);
   await app.register(orderRoutes);
+  await app.register(marketDataRoutes);
 
   return app;
 }

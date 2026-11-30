@@ -9,10 +9,11 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsc && node --test --no-warnings dist/health.test.js dist/portfolio.integration.test.js",
+    "test": "tsc && node --test --no-warnings dist/health.test.js dist/portfolio.integration.test.js dist/marketData.integration.test.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsc && node dist/db/seed.js"
+    "db:seed": "tsc && node dist/db/seed.js",
+    "ingest:amfi": "tsc && node dist/market-data/cli.js"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.0",

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PortfolioSummary } from "@finora/shared";
-import { fetchPortfolioSummary, formatInrCompact } from "../lib/api";
+import type { PortfolioPerformanceResponse, PortfolioSummary } from "@finora/shared";
+import {
+  fetchPortfolioPerformance,
+  fetchPortfolioSummary,
+  formatInrCompact,
+} from "../lib/api";
 import { StatCard } from "../components/StatCard";
 
 const TARGET_TEMPLATES = {
@@ -26,6 +30,7 @@ const TARGET_TEMPLATES = {
 
 export function RiskAnalysisPage() {
   const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
+  const [performance, setPerformance] = useState<PortfolioPerformanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [templateKey, setTemplateKey] = useState<"balanced" | "growth">("balanced");
@@ -34,7 +39,12 @@ export function RiskAnalysisPage() {
     setLoading(true);
     setError(null);
     try {
-      setPortfolio(await fetchPortfolioSummary());
+      const [sum, perf] = await Promise.all([
+        fetchPortfolioSummary(),
+        fetchPortfolioPerformance(),
+      ]);
+      setPortfolio(sum);
+      setPerformance(perf);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load risk data");
     } finally {
@@ -250,18 +260,34 @@ export function RiskAnalysisPage() {
             {[
               {
                 name: "Annualized Volatility (σ)",
-                reason: "Cannot be calculated — historical daily NAV/price series not available.",
-              },
-              {
-                name: "Sharpe & Sortino Ratios",
-                reason: "Cannot be calculated — requires return volatility & risk-free series.",
+                value:
+                  performance?.hasVerifiedHistory &&
+                  performance.metrics.annualizedVolatilityPct !== null
+                    ? `${performance.metrics.annualizedVolatilityPct}%`
+                    : null,
+                reason:
+                  performance?.reasonIfUnavailable ||
+                  "Cannot be calculated — historical daily NAV/price series not available.",
               },
               {
                 name: "Maximum Drawdown",
-                reason: "Cannot be calculated — requires historical peak-to-trough valuation curve.",
+                value:
+                  performance?.hasVerifiedHistory &&
+                  performance.metrics.maxDrawdownPct !== null
+                    ? `${performance.metrics.maxDrawdownPct}%`
+                    : null,
+                reason:
+                  performance?.reasonIfUnavailable ||
+                  "Cannot be calculated — requires historical peak-to-trough valuation curve.",
+              },
+              {
+                name: "Sharpe & Sortino Ratios",
+                value: null,
+                reason: "Cannot be calculated — requires return volatility & risk-free series.",
               },
               {
                 name: "Portfolio Beta (vs. Nifty 50)",
+                value: null,
                 reason: "Cannot be calculated — requires covariance with benchmark return history.",
               },
             ].map((item) => (
@@ -271,11 +297,17 @@ export function RiskAnalysisPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-gray-800">{item.name}</span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
-                    Unavailable
-                  </span>
+                  {item.value ? (
+                    <span className="text-xs font-bold text-finora-emerald">{item.value}</span>
+                  ) : (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
+                      Unavailable
+                    </span>
+                  )}
                 </div>
-                <p className="text-[11px] text-gray-500 mt-1">{item.reason}</p>
+                {!item.value && (
+                  <p className="text-[11px] text-gray-500 mt-1">{item.reason}</p>
+                )}
               </div>
             ))}
           </div>

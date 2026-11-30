@@ -117,6 +117,14 @@ export interface PortfolioActivity {
   createdAt: string;
 }
 
+export type DataFreshnessStatus =
+  | "fresh"
+  | "delayed"
+  | "stale"
+  | "unavailable"
+  | "market_closed"
+  | "nav_pending";
+
 /** Paper / reference instrument */
 export interface Instrument {
   id: string;
@@ -127,6 +135,68 @@ export interface Instrument {
   currency: string;
   referencePrice: number;
   priceSource: string;
+  amfiSchemeCode?: string | null;
+}
+
+export interface InstrumentMarketStatus {
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetClass;
+  referencePrice: number;
+  referencePriceSource: string;
+  verifiedPrice: number | null;
+  priceDate: string | null;
+  receivedAt: string | null;
+  providerCode: string | null;
+  priceType: string | null;
+  freshness: DataFreshnessStatus;
+}
+
+export interface MarketDataOverview {
+  providers: {
+    code: string;
+    name: string;
+    dataType: string;
+    updateFrequency: string;
+    commercialPermitted: boolean;
+    isEnabled: boolean;
+    licenseNotes: string;
+  }[];
+  latestJob: {
+    id: string;
+    providerCode: string;
+    status: string;
+    totalRows: number;
+    matchedCount: number;
+    insertedCount: number;
+    duplicateCount: number;
+    invalidCount: number;
+    unmatchedCount: number;
+    errorMessage: string | null;
+    startedAt: string;
+    completedAt: string | null;
+  } | null;
+  instruments: InstrumentMarketStatus[];
+}
+
+export interface PortfolioPerformanceResponse {
+  hasVerifiedHistory: boolean;
+  reasonIfUnavailable: string | null;
+  series: {
+    date: string;
+    totalValue: number;
+    holdingsValue: number;
+    cashValue: number;
+    valuationBasis: string;
+  }[];
+  metrics: {
+    absoluteReturnPct: number | null;
+    timeWeightedReturnPct: number | null;
+    moneyWeightedXirrPct: number | null;
+    annualizedVolatilityPct: number | null;
+    maxDrawdownPct: number | null;
+  };
 }
 
 /** Portfolio summary */

@@ -1,6 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cagr, absoluteReturn, unrealizedPnl, sipFutureValue } from "./returns.ts";
+import {
+  cagr,
+  absoluteReturn,
+  unrealizedPnl,
+  sipFutureValue,
+  timeWeightedReturn,
+  moneyWeightedReturnXirr,
+  annualizedVolatility,
+  maxDrawdown,
+} from "./returns.ts";
 import { computeAllocation, allocationDrift } from "./allocation.ts";
 
 describe("cagr", () => {
@@ -91,5 +100,50 @@ describe("allocationDrift", () => {
     ]);
     assert.equal(drift.get("equity"), 10);
     assert.equal(drift.get("debt"), -10);
+  });
+});
+
+describe("timeWeightedReturn", () => {
+  it("compounds sub-period returns across cash-flow boundaries", () => {
+    const twr = timeWeightedReturn([0.1, -0.05]);
+    assert.ok(twr !== null && Math.abs(twr - 0.045) < 1e-6);
+  });
+
+  it("returns null for empty array", () => {
+    assert.equal(timeWeightedReturn([]), null);
+  });
+});
+
+describe("moneyWeightedReturnXirr", () => {
+  it("computes XIRR for multi-date cash flows", () => {
+    const xirr = moneyWeightedReturnXirr([
+      { date: "2025-01-01", amount: -100_000 },
+      { date: "2026-01-01", amount: 112_000 },
+    ]);
+    assert.ok(xirr !== null && Math.abs(xirr - 0.12) < 0.001, `Got ${xirr}`);
+  });
+
+  it("returns null when all flows have the same sign", () => {
+    assert.equal(
+      moneyWeightedReturnXirr([
+        { date: "2025-01-01", amount: -100 },
+        { date: "2026-01-01", amount: -200 },
+      ]),
+      null,
+    );
+  });
+});
+
+describe("annualizedVolatility & maxDrawdown", () => {
+  it("computes annualized volatility and max drawdown", () => {
+    const vol = annualizedVolatility([0.01, -0.01, 0.02, -0.02]);
+    assert.ok(vol !== null && vol > 0);
+    const dd = maxDrawdown([100, 120, 90, 110]);
+    assert.ok(dd !== null && Math.abs(dd - 0.25) < 1e-6);
+  });
+
+  it("returns null when fewer than 2 observations exist", () => {
+    assert.equal(annualizedVolatility([0.01]), null);
+    assert.equal(maxDrawdown([100]), null);
   });
 });

@@ -1,23 +1,49 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PortfolioSummary } from "@finora/shared";
+import type {
+  DataFreshnessStatus,
+  MarketDataOverview,
+  PortfolioSummary,
+} from "@finora/shared";
 import {
+  fetchMarketDataStatus,
   fetchPortfolioSummary,
   formatInrCompact,
   formatInrExact,
+  triggerAmfiIngestion,
 } from "../lib/api";
 import { StatCard } from "../components/StatCard";
 import { AssetAllocation } from "../components/AssetAllocation";
 
+const FRESHNESS_BADGE: Record<
+  DataFreshnessStatus,
+  { label: string; cls: string }
+> = {
+  fresh: { label: "Fresh", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
+  delayed: { label: "Delayed", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  stale: { label: "Stale", cls: "bg-red-50 text-red-600 border-red-200" },
+  unavailable: { label: "Unavailable", cls: "bg-gray-100 text-gray-600 border-gray-200" },
+  market_closed: { label: "Market Closed", cls: "bg-blue-50 text-finora-blue border-blue-200" },
+  nav_pending: { label: "NAV Pending", cls: "bg-violet-50 text-finora-violet border-violet-200" },
+};
+
 export function PortfolioPage() {
   const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
+  const [marketData, setMarketData] = useState<MarketDataOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setPortfolio(await fetchPortfolioSummary());
+      const [sum, md] = await Promise.all([
+        fetchPortfolioSummary(),
+        fetchMarketDataStatus(),
+      ]);
+      setPortfolio(sum);
+      setMarketData(md);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load portfolio");
     } finally {
@@ -28,6 +54,22 @@ export function PortfolioPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handleAmfiSync = async () => {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const res = await triggerAmfiIngestion();
+      setSyncMessage(
+        `AMFI sync (${res.status}): ${res.totalRows} rows parsed, ${res.matchedCount} matched, ${res.insertedCount} inserted, ${res.unmatchedCount} unmatched.`,
+      );
+      await load();
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : "AMFI sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -55,6 +97,9 @@ export function PortfolioPage() {
   }
 
   const pnlPos = portfolio.totalPnl >= 0;
+  const statusByInstId = new Map(
+    (marketData?.instruments ?? []).map((i) => [i.instrumentId, i]),
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -100,7 +145,7 @@ export function PortfolioPage() {
             <div>
               <h2 className="text-sm font-bold text-gray-900">Holdings Detail</h2>
               <p className="text-[11px] text-gray-500">
-                Reference valuations from PostgreSQL — not verified live market prices
+                Reference valuations are kept separate from verified market data feeds.
               </p>
             </div>
           </div>
@@ -115,57 +160,125 @@ export function PortfolioPage() {
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
                     <th className="py-2 pr-3">Instrument</th>
-                    <th className="py-2 pr-3">Class</th>
                     <th className="py-2 pr-3">Qty</th>
-                    <th className="py-2 pr-3">Avg Cost</th>
                     <th className="py-2 pr-3">Ref Price</th>
+                    <th className="py-2 pr-3">Market Feed</th>
                     <th className="py-2 pr-3">Value</th>
                     <th className="py-2">Unrealized P&L</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {portfolio.holdings.map((h) => (
-                    <tr key={h.id} className="border-b border-gray-100 last:border-0">
-                      <td className="py-3 pr-3">
-                        <p className="font-semibold text-gray-900">{h.name}</p>
-                        <p className="text-[10px] text-gray-500">
-                          {h.ticker} · {h.priceSource}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-3 uppercase text-[10px] text-gray-600">
-                        {h.assetClass.replace("_", " ")}
-                      </td>
-                      <td className="py-3 pr-3 font-mono">{h.quantity}</td>
-                      <td className="py-3 pr-3 font-mono">{formatInrExact(h.avgCostPrice)}</td>
-                      <td className="py-3 pr-3 font-mono">{formatInrExact(h.currentPrice)}</td>
-                      <td className="py-3 pr-3 font-bold text-gray-900">
-                        {formatInrCompact(h.currentValue)}
-                      </td>
-                      <td
-                        className={`py-3 font-semibold ${
-                          h.unrealizedPnl > 0
-                            ? "text-finora-emerald"
-                            : h.unrealizedPnl < 0
-                              ? "text-red-500"
-                              : "text-gray-500"
-                        }`}
-                      >
-                        {h.unrealizedPnl > 0 ? "+" : ""}
-                        {formatInrCompact(h.unrealizedPnl)} ({h.unrealizedPnlPct.toFixed(2)}%)
-                      </td>
-                    </tr>
-                  ))}
+                  {portfolio.holdings.map((h) => {
+                    const md = statusByInstId.get(h.instrumentId);
+                    const freshness = md?.freshness ?? "unavailable";
+                    const badge = FRESHNESS_BADGE[freshness];
+                    return (
+                      <tr key={h.id} className="border-b border-gray-100 last:border-0">
+                        <td className="py-3 pr-3">
+                          <p className="font-semibold text-gray-900">{h.name}</p>
+                          <p className="text-[10px] text-gray-500">
+                            {h.ticker} · {h.assetClass.replace("_", " ")}
+                          </p>
+                        </td>
+                        <td className="py-3 pr-3 font-mono">{h.quantity}</td>
+                        <td className="py-3 pr-3">
+                          <p className="font-mono">{formatInrExact(h.currentPrice)}</p>
+                          <p className="text-[10px] text-gray-400">{h.priceSource}</p>
+                        </td>
+                        <td className="py-3 pr-3">
+                          <span
+                            className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                          {md?.verifiedPrice !== null && md?.priceDate ? (
+                            <p className="text-[10px] text-gray-500 mt-0.5">
+                              {formatInrExact(md.verifiedPrice)} · {md.priceDate} ({md.providerCode})
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-gray-400 mt-0.5">
+                              No verified feed
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-3 font-bold text-gray-900">
+                          {formatInrCompact(h.currentValue)}
+                        </td>
+                        <td
+                          className={`py-3 font-semibold ${
+                            h.unrealizedPnl > 0
+                              ? "text-finora-emerald"
+                              : h.unrealizedPnl < 0
+                                ? "text-red-500"
+                                : "text-gray-500"
+                          }`}
+                        >
+                          {h.unrealizedPnl > 0 ? "+" : ""}
+                          {formatInrCompact(h.unrealizedPnl)} ({h.unrealizedPnlPct.toFixed(2)}%)
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 space-y-6">
           <AssetAllocation
             allocation={portfolio.allocation}
             isIllustrative={portfolio.isIllustrative}
           />
+
+          {/* Market Data & Ingestion Transparency */}
+          {marketData && (
+            <div className="glass-card p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Market Data Providers
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Official free daily NAV feed (personal/non-commercial)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={syncing}
+                  onClick={() => void handleAmfiSync()}
+                  className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-50"
+                >
+                  {syncing ? "Syncing..." : "Sync AMFI NAVs"}
+                </button>
+              </div>
+
+              {syncMessage && (
+                <p className="text-[11px] rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-blue-900">
+                  {syncMessage}
+                </p>
+              )}
+
+              {marketData.latestJob ? (
+                <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3 text-[11px] space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Last Ingestion ({marketData.latestJob.providerCode})</span>
+                    <span className="font-bold text-gray-900">{marketData.latestJob.status}</span>
+                  </div>
+                  <p className="text-gray-600">
+                    Rows: {marketData.latestJob.totalRows} · Matched:{" "}
+                    {marketData.latestJob.matchedCount} · Inserted:{" "}
+                    {marketData.latestJob.insertedCount} · Unmatched:{" "}
+                    {marketData.latestJob.unmatchedCount}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[11px] text-gray-500">
+                  No AMFI ingestion run recorded yet.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

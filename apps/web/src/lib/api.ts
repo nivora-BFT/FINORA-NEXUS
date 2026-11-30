@@ -2,11 +2,13 @@ import type {
   ApiResponse,
   FinancialGoal,
   Instrument,
+  MarketDataOverview,
   OrderSide,
   OrderType,
   PaperOrder,
   PaperTransaction,
   PortfolioActivity,
+  PortfolioPerformanceResponse,
   PortfolioSummary,
 } from "@finora/shared";
 
@@ -49,6 +51,28 @@ export function fetchTransactions(): Promise<PaperTransaction[]> {
 
 export function fetchGoals(): Promise<FinancialGoal[]> {
   return requestApi<FinancialGoal[]>("/api/goals");
+}
+
+export function fetchMarketDataStatus(): Promise<MarketDataOverview> {
+  return requestApi<MarketDataOverview>("/api/market-data/status");
+}
+
+export function triggerAmfiIngestion(): Promise<{
+  jobId: string;
+  providerCode: string;
+  status: string;
+  totalRows: number;
+  matchedCount: number;
+  insertedCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  unmatchedCount: number;
+}> {
+  return requestApi("/api/market-data/ingest/amfi", { method: "POST" });
+}
+
+export function fetchPortfolioPerformance(): Promise<PortfolioPerformanceResponse> {
+  return requestApi<PortfolioPerformanceResponse>("/api/portfolio/performance");
 }
 
 export function placePaperOrder(payload: {

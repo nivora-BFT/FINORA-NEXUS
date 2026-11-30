@@ -15,6 +15,13 @@
       "when": 1796004074140,
       "tag": "0001_large_newton_destine",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796005947731,
+      "tag": "0002_glorious_cammi",
+      "breakpoints": true
     }
   ]
 }

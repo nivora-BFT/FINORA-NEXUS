@@ -82,12 +82,14 @@ export const instruments = pgTable(
     currency: varchar("currency", { length: 3 }).notNull().default("INR"),
     referencePrice: numeric("reference_price", { precision: 18, scale: 4 }).notNull(),
     priceSource: varchar("price_source", { length: 40 }).notNull().default("illustrative_seed"),
+    amfiSchemeCode: varchar("amfi_scheme_code", { length: 20 }),
     isActive: boolean("is_active").notNull().default(true),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("instruments_symbol_uidx").on(table.symbol),
     index("instruments_asset_class_idx").on(table.assetClass),
+    index("instruments_amfi_scheme_idx").on(table.amfiSchemeCode),
   ],
 );
 
@@ -210,4 +212,119 @@ export const portfolioActivity = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("activity_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
+);
+
+// ── Phase 2C: Market Data Foundation Tables ──
+
+// 10. Market Data Providers
+export const marketDataProviders = pgTable(
+  "market_data_providers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: varchar("code", { length: 32 }).notNull(),
+    name: varchar("name", { length: 140 }).notNull(),
+    baseUrl: text("base_url").notNull(),
+    dataType: varchar("data_type", { length: 32 }).notNull(), // DAILY_NAV | EOD_CLOSE
+    updateFrequency: varchar("update_frequency", { length: 32 }).notNull(),
+    commercialPermitted: boolean("commercial_permitted").notNull().default(false),
+    licenseNotes: text("license_notes").notNull(),
+    isEnabled: boolean("is_enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("providers_code_uidx").on(table.code)],
+);
+
+// 11. Instrument Price History (append-only verified market observations)
+export const instrumentPriceHistory = pgTable(
+  "instrument_price_history",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => marketDataProviders.id, { onDelete: "restrict" }),
+    priceDate: date("price_date").notNull(),
+    price: numeric("price", { precision: 18, scale: 4 }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    priceType: varchar("price_type", { length: 24 }).notNull(), // DAILY_NAV | EOD_CLOSE | INDEX_CLOSE
+    dataStatus: varchar("data_status", { length: 24 }).notNull().default("verified"),
+    sourceReference: text("source_reference").notNull(),
+    sourceTimestamp: timestamp("source_timestamp", { withTimezone: true }),
+    receivedTimestamp: timestamp("received_timestamp", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("price_history_inst_prov_date_type_uidx").on(
+      table.instrumentId,
+      table.providerId,
+      table.priceDate,
+      table.priceType,
+    ),
+    index("price_history_inst_date_idx").on(table.instrumentId, table.priceDate),
+  ],
+);
+
+// 12. Ingestion Jobs & Execution Status
+export const ingestionJobs = pgTable(
+  "ingestion_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => marketDataProviders.id, { onDelete: "restrict" }),
+    status: varchar("status", { length: 24 }).notNull(), // RUNNING | SUCCESS | PARTIAL_SUCCESS | FAILED
+    totalRows: numeric("total_rows", { precision: 12, scale: 0 }).notNull().default("0"),
+    matchedCount: numeric("matched_count", { precision: 12, scale: 0 }).notNull().default("0"),
+    insertedCount: numeric("inserted_count", { precision: 12, scale: 0 }).notNull().default("0"),
+    duplicateCount: numeric("duplicate_count", { precision: 12, scale: 0 }).notNull().default("0"),
+    invalidCount: numeric("invalid_count", { precision: 12, scale: 0 }).notNull().default("0"),
+    unmatchedCount: numeric("unmatched_count", { precision: 12, scale: 0 }).notNull().default("0"),
+    errorMessage: text("error_message"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [index("ingestion_jobs_provider_started_idx").on(table.providerId, table.startedAt)],
+);
+
+// 13. Data Quality & Validation Events
+export const dataQualityEvents = pgTable(
+  "data_quality_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => ingestionJobs.id, { onDelete: "restrict" }),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => marketDataProviders.id, { onDelete: "restrict" }),
+    severity: varchar("severity", { length: 16 }).notNull(), // INFO | WARN | ERROR
+    eventType: varchar("event_type", { length: 48 }).notNull(),
+    rawIdentifier: varchar("raw_identifier", { length: 120 }),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("dq_events_job_idx").on(table.jobId)],
+);
+
+// 14. Portfolio Valuation Snapshots
+export const portfolioValuationSnapshots = pgTable(
+  "portfolio_valuation_snapshots",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    snapshotDate: date("snapshot_date").notNull(),
+    holdingsValue: numeric("holdings_value", { precision: 18, scale: 4 }).notNull(),
+    cashValue: numeric("cash_value", { precision: 18, scale: 4 }).notNull(),
+    totalValue: numeric("total_value", { precision: 18, scale: 4 }).notNull(),
+    valuationBasis: varchar("valuation_basis", { length: 32 }).notNull(), // VERIFIED_MARKET_DATA | REFERENCE_ONLY
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("snapshots_portfolio_date_uidx").on(table.portfolioId, table.snapshotDate),
+  ],
 );
