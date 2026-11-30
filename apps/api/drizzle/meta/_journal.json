@@ -57,6 +57,13 @@
       "when": 1796021183890,
       "tag": "0007_pretty_omega_sentinel",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796021315896,
+      "tag": "0008_organic_lizard",
+      "breakpoints": true
     }
   ]
 }

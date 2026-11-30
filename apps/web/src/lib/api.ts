@@ -21,11 +21,18 @@ import type {
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
+let csrfTokenInMemory: string | null = null;
+export function setCsrfToken(token: string | null) {
+  csrfTokenInMemory = token;
+}
+
 async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(csrfTokenInMemory ? { "X-CSRF-Token": csrfTokenInMemory } : {}),
       ...(init?.headers || {}),
     },
   });
@@ -333,6 +340,67 @@ export function approveAgentProposal(proposalId: string) {
 export function rejectAgentProposal(proposalId: string) {
   return requestApi(`/api/agent/proposals/${proposalId}/reject`, {
     method: "POST",
+  });
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  investor: { id: string; email: string; fullName: string; role: string } | null;
+  csrfToken: string | null;
+}
+
+export async function fetchAuthMe(): Promise<AuthMeResponse> {
+  const res = await requestApi<AuthMeResponse>("/api/auth/me");
+  setCsrfToken(res.csrfToken);
+  return res;
+}
+
+export async function registerAccount(payload: {
+  email: string;
+  fullName: string;
+  password: string;
+}) {
+  const res = await requestApi<{
+    investor: { id: string; email: string; fullName: string; role: string };
+    csrfToken: string;
+  }>("/api/auth/register", { method: "POST", body: JSON.stringify(payload) });
+  setCsrfToken(res.csrfToken);
+  return res;
+}
+
+export async function loginAccount(payload: { email: string; password: string }) {
+  const res = await requestApi<{
+    investor: { id: string; email: string; fullName: string; role: string };
+    csrfToken: string;
+  }>("/api/auth/login", { method: "POST", body: JSON.stringify(payload) });
+  setCsrfToken(res.csrfToken);
+  return res;
+}
+
+export async function loginDemoSession() {
+  const res = await requestApi<{
+    investor: { id: string; email: string; fullName: string; role: string };
+    csrfToken: string;
+  }>("/api/auth/demo-login", { method: "POST" });
+  setCsrfToken(res.csrfToken);
+  return res;
+}
+
+export async function logoutAccount() {
+  const res = await requestApi<{ loggedOut: boolean }>("/api/auth/logout", {
+    method: "POST",
+  });
+  setCsrfToken(null);
+  return res;
+}
+
+export function changePasswordLocal(payload: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  return requestApi<{ updated: boolean }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
 

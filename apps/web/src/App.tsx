@@ -35,6 +35,9 @@ const AgentControlPage = lazy(() =>
 const OnboardingPage = lazy(() =>
   import("./pages/OnboardingPage").then((m) => ({ default: m.OnboardingPage })),
 );
+const AuthPage = lazy(() =>
+  import("./pages/AuthPage").then((m) => ({ default: m.AuthPage })),
+);
 
 function RouteFallback() {
   return (
@@ -62,6 +65,7 @@ export default function App() {
             <Route path="/ai-agent" element={<AIAgentPage />} />
             <Route path="/agent-control" element={<AgentControlPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/auth" element={<AuthPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

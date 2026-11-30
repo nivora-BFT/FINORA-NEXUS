@@ -19,6 +19,8 @@ export const investors = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     email: varchar("email", { length: 255 }).notNull(),
     fullName: varchar("full_name", { length: 160 }).notNull(),
+    passwordHash: text("password_hash"),
+    role: varchar("role", { length: 24 }).notNull().default("investor"),
     riskProfile: varchar("risk_profile", { length: 32 }).notNull().default("moderate"),
     isDemo: boolean("is_demo").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -553,4 +555,38 @@ export const agentProposals = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("agent_proposals_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
+);
+
+// ── Phase 7: Security, Sessions & Audit Logging ──
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    investorId: uuid("investor_id")
+      .notNull()
+      .references(() => investors.id, { onDelete: "cascade" }),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    csrfToken: varchar("csrf_token", { length: 64 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("auth_sessions_token_hash_uidx").on(table.tokenHash),
+    index("auth_sessions_investor_idx").on(table.investorId),
+  ],
+);
+
+export const securityAuditLogs = pgTable(
+  "security_audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    investorId: uuid("investor_id").references(() => investors.id, { onDelete: "set null" }),
+    eventType: varchar("event_type", { length: 48 }).notNull(),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    detail: text("detail").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("sec_audit_investor_created_idx").on(table.investorId, table.createdAt)],
 );

@@ -14,6 +14,7 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
   "/ai-agent": { title: "AI Wealth Agent", subtitle: "Local Ollama Assistant" },
   "/agent-control": { title: "Mandate & Control", subtitle: "Paper Agent Approvals" },
   "/onboarding": { title: "Investor Profile", subtitle: "Onboarding & Risk Capacity" },
+  "/auth": { title: "Account & Security", subtitle: "Session & Authentication" },
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {

@@ -12,12 +12,94 @@ import { investorProfileRoutes } from "./routes/investorProfile.js";
 import { strategyRoutes } from "./routes/strategy.js";
 import { riskRoutes } from "./routes/risk.js";
 import { agentWorkflowRoutes } from "./routes/agentWorkflow.js";
+import { authRoutes } from "./routes/auth.js";
+import {
+  SESSION_COOKIE_NAME,
+  getSessionFromToken,
+  parseCookieHeader,
+} from "./services/authService.js";
 import { AppError } from "./services/portfolioService.js";
 
-export async function buildApp(options: { logger?: boolean } = {}) {
+export async function buildApp(options: { logger?: boolean; enableRateLimit?: boolean } = {}) {
   const app = Fastify({ logger: options.logger ?? true });
 
-  await app.register(cors, { origin: true });
+  await app.register(cors, { origin: true, credentials: true });
+
+  // Security headers
+  app.addHook("onSend", async (_req, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    return payload;
+  });
+
+  // Simple in-memory rate limiter for auth routes (zero external dependencies)
+  const authHits = new Map<string, { count: number; resetAt: number }>();
+  if (options.enableRateLimit ?? process.env.NODE_ENV !== "test") {
+    app.addHook("onRequest", async (req, reply) => {
+      if (!req.url.startsWith("/api/auth/")) return;
+      const now = Date.now();
+      const key = req.ip || "local";
+      const entry = authHits.get(key);
+      if (!entry || now > entry.resetAt) {
+        authHits.set(key, { count: 1, resetAt: now + 60_000 });
+        return;
+      }
+      entry.count++;
+      if (entry.count > 60) {
+        return reply.code(429).send({
+          success: false,
+          error: "Too many authentication requests. Please wait a minute.",
+          timestamp: new Date().toISOString(),
+        });
+      }
+    });
+  }
+
+  // Session authentication & CSRF enforcement
+  app.addHook("preHandler", async (req, reply) => {
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const rawToken = cookies[SESSION_COOKIE_NAME];
+    if (rawToken) {
+      const session = await getSessionFromToken(rawToken);
+      if (!session) {
+        delete req.headers["x-investor-id"];
+        if (!req.url.startsWith("/api/auth/")) {
+          return reply.code(401).send({
+            success: false,
+            error: "Invalid or expired session",
+            timestamp: new Date().toISOString(),
+          });
+        }
+        return;
+      }
+
+      // Override any client-supplied header with verified session investor ID
+      req.headers["x-investor-id"] = session.investor.id;
+
+      // Enforce CSRF token on state-changing requests authenticated via cookie
+      const isMutating = ["POST", "PATCH", "PUT", "DELETE"].includes(req.method);
+      const isAuthExempt = [
+        "/api/auth/login",
+        "/api/auth/register",
+        "/api/auth/demo-login",
+      ].includes(req.url);
+      if (isMutating && !isAuthExempt) {
+        const csrfHeader = req.headers["x-csrf-token"];
+        if (csrfHeader !== session.csrfToken) {
+          return reply.code(403).send({
+            success: false,
+            error: "CSRF token missing or invalid",
+            timestamp: new Date().toISOString(),
+          });
+        }
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      // Never trust arbitrary client identity headers in production
+      delete req.headers["x-investor-id"];
+    }
+  });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodError) {
@@ -43,6 +125,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
   });
 
   await app.register(healthRoutes);
+  await app.register(authRoutes);
   await app.register(portfolioRoutes);
   await app.register(goalRoutes);
   await app.register(orderRoutes);
