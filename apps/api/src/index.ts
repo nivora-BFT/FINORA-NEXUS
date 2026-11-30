@@ -13,6 +13,7 @@ import { strategyRoutes } from "./routes/strategy.js";
 import { riskRoutes } from "./routes/risk.js";
 import { agentWorkflowRoutes } from "./routes/agentWorkflow.js";
 import { authRoutes } from "./routes/auth.js";
+import { reportRoutes } from "./routes/reports.js";
 import {
   SESSION_COOKIE_NAME,
   getSessionFromToken,
@@ -135,6 +136,7 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
   await app.register(strategyRoutes);
   await app.register(riskRoutes);
   await app.register(agentWorkflowRoutes);
+  await app.register(reportRoutes);
 
   return app;
 }

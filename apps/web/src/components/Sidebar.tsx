@@ -17,6 +17,7 @@ const NAV_SECTIONS = [
       { to: "/risk", icon: "🛡️", label: "Risk Analysis" },
       { to: "/transactions", icon: "📒", label: "Transactions" },
       { to: "/activity", icon: "📋", label: "Activity" },
+      { to: "/reports", icon: "📑", label: "Reports & Audit" },
     ],
   },
   {

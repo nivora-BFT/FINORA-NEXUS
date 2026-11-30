@@ -26,6 +26,9 @@ const TransactionsPage = lazy(() =>
 const ActivityPage = lazy(() =>
   import("./pages/ActivityPage").then((m) => ({ default: m.ActivityPage })),
 );
+const ReportsPage = lazy(() =>
+  import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
 const AIAgentPage = lazy(() =>
   import("./pages/AIAgentPage").then((m) => ({ default: m.AIAgentPage })),
 );
@@ -62,6 +65,7 @@ export default function App() {
             <Route path="/risk" element={<RiskAnalysisPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/activity" element={<ActivityPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
             <Route path="/ai-agent" element={<AIAgentPage />} />
             <Route path="/agent-control" element={<AgentControlPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />

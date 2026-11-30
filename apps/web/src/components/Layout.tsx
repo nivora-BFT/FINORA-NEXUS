@@ -11,6 +11,7 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
   "/risk": { title: "Risk Analysis", subtitle: "Concentration & Exposure" },
   "/transactions": { title: "Transactions", subtitle: "Immutable Fill Ledger" },
   "/activity": { title: "Activity", subtitle: "Portfolio Audit Log" },
+  "/reports": { title: "Reports & Audit", subtitle: "Paper Statements & Exports" },
   "/ai-agent": { title: "AI Wealth Agent", subtitle: "Local Ollama Assistant" },
   "/agent-control": { title: "Mandate & Control", subtitle: "Paper Agent Approvals" },
   "/onboarding": { title: "Investor Profile", subtitle: "Onboarding & Risk Capacity" },

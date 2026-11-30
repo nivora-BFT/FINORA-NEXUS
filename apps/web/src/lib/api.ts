@@ -404,6 +404,34 @@ export function changePasswordLocal(payload: {
   });
 }
 
+export function fetchReportStatement(params?: { from?: string; to?: string }): Promise<{
+  disclaimer: string;
+  generatedAt: string;
+  reconciliation: {
+    balanced: boolean;
+    holdingsValue: number;
+    cashAvailable: number;
+    totalValue: number;
+  };
+  portfolio: PortfolioSummary;
+  transactions: PaperTransaction[];
+  ordersCount: number;
+  activity: PortfolioActivity[];
+}> {
+  const qs = new URLSearchParams();
+  if (params?.from) qs.set("from", params.from);
+  if (params?.to) qs.set("to", params.to);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestApi(`/api/reports/statement${suffix}`);
+}
+
+export function getCsvExportUrl(type: "holdings" | "transactions" | "activity", from?: string, to?: string) {
+  const qs = new URLSearchParams({ type });
+  if (from) qs.set("from", from);
+  if (to) qs.set("to", to);
+  return `${API_BASE}/api/reports/export/csv?${qs.toString()}`;
+}
+
 export function placePaperOrder(payload: {
   portfolioId?: string;
   instrumentId: string;

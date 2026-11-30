@@ -9,7 +9,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsc && node --test --no-warnings dist/health.test.js dist/portfolio.integration.test.js dist/marketData.integration.test.js dist/aiAndScheme.integration.test.js dist/investorProfile.integration.test.js dist/strategy.integration.test.js dist/risk.integration.test.js dist/agentWorkflow.integration.test.js dist/security.integration.test.js",
+    "test": "tsc && node --test --no-warnings dist/health.test.js dist/portfolio.integration.test.js dist/marketData.integration.test.js dist/aiAndScheme.integration.test.js dist/investorProfile.integration.test.js dist/strategy.integration.test.js dist/risk.integration.test.js dist/agentWorkflow.integration.test.js dist/security.integration.test.js dist/reports.integration.test.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsc && node dist/db/seed.js",
