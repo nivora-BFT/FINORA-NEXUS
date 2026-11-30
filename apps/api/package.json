@@ -9,14 +9,22 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types --no-warnings src/health.test.ts"
+    "test": "tsc && node --test --no-warnings dist/health.test.js dist/portfolio.integration.test.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsc && node dist/db/seed.js"
   },
   "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.2.0",
-    "@fastify/cors": "^11.0.0"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.7.0"
   }
 }

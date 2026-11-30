@@ -1,12 +1,15 @@
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import Fastify from "fastify";
-import { healthRoutes } from "./routes/health.ts";
+import { buildApp } from "./index.js";
+import { pool } from "./db/index.js";
 
 describe("Health endpoint", () => {
-  it("returns status ok with services info", async () => {
-    const app = Fastify();
-    await app.register(healthRoutes);
+  after(async () => {
+    await pool.end();
+  });
+
+  it("returns status ok with real database connectivity and AI disabled", async () => {
+    const app = await buildApp({ logger: false });
     await app.ready();
 
     const res = await app.inject({ method: "GET", url: "/api/health" });
@@ -16,6 +19,8 @@ describe("Health endpoint", () => {
     assert.equal(body.success, true);
     assert.equal(body.data.status, "ok");
     assert.equal(body.data.services.api, true);
+    assert.equal(body.data.services.database, true);
+    assert.equal(body.data.services.ai, false);
     assert.ok(body.timestamp);
 
     await app.close();

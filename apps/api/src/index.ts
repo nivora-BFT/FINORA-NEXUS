@@ -1,20 +1,57 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import { ZodError } from "zod";
 import { env } from "./env.js";
 import { healthRoutes } from "./routes/health.js";
 import { portfolioRoutes } from "./routes/portfolio.js";
+import { goalRoutes } from "./routes/goals.js";
+import { orderRoutes } from "./routes/orders.js";
+import { AppError } from "./services/portfolioService.js";
 
-const app = Fastify({ logger: true });
+export async function buildApp(options: { logger?: boolean } = {}) {
+  const app = Fastify({ logger: options.logger ?? true });
 
-await app.register(cors, { origin: true });
+  await app.register(cors, { origin: true });
 
-await app.register(healthRoutes);
-await app.register(portfolioRoutes);
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.code(400).send({
+        success: false,
+        error: err.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "),
+        timestamp: new Date().toISOString(),
+      });
+    }
+    if (err instanceof AppError) {
+      return reply.code(err.statusCode).send({
+        success: false,
+        error: err.message,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    app.log.error(err);
+    return reply.code(500).send({
+      success: false,
+      error: "Internal server error",
+      timestamp: new Date().toISOString(),
+    });
+  });
 
-try {
-  await app.listen({ port: env.port, host: env.host });
-  console.log(`🚀 Finora API running at http://localhost:${env.port}`);
-} catch (err) {
-  app.log.error(err);
-  process.exit(1);
+  await app.register(healthRoutes);
+  await app.register(portfolioRoutes);
+  await app.register(goalRoutes);
+  await app.register(orderRoutes);
+
+  return app;
+}
+
+const isMain = process.argv[1]?.endsWith("index.js") || process.argv[1]?.endsWith("index.ts");
+if (isMain) {
+  const app = await buildApp({ logger: true });
+  try {
+    await app.listen({ port: env.port, host: env.host });
+    console.log(`🚀 Finora API running at http://localhost:${env.port}`);
+  } catch (err) {
+    app.log.error(err);
+    process.exit(1);
+  }
 }

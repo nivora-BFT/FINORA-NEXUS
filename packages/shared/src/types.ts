@@ -1,6 +1,6 @@
 // ── Finora Shared Domain Types ──
-// All financial figures in the UI are ILLUSTRATIVE unless explicitly connected
-// to a verified data source.
+// All financial figures in the UI are ILLUSTRATIVE / PAPER unless explicitly
+// connected to a verified data source.
 
 /** Supported Indian asset classes */
 export type AssetClass =
@@ -15,11 +15,18 @@ export type AssetClass =
   | "bonds"
   | "cash";
 
+export type PortfolioStatus = "active" | "archived" | "paper_only";
+export type GoalStatus = "active" | "completed" | "paused";
+export type OrderSide = "BUY" | "SELL";
+export type OrderType = "MARKET" | "LIMIT";
+export type OrderStatus = "PENDING" | "FILLED" | "CANCELLED" | "REJECTED";
+
 /** Portfolio holding (paper / illustrative) */
 export interface Holding {
   id: string;
+  instrumentId: string;
   name: string;
-  ticker?: string;
+  ticker: string;
   assetClass: AssetClass;
   quantity: number;
   avgCostPrice: number;       // INR
@@ -27,6 +34,8 @@ export interface Holding {
   currentValue: number;       // INR
   unrealizedPnl: number;      // INR
   unrealizedPnlPct: number;   // percentage
+  priceSource: string;
+  isIllustrative: boolean;
   lastUpdated: string;        // ISO 8601
 }
 
@@ -39,25 +48,88 @@ export interface AllocationSlice {
   color: string;              // hex
 }
 
+/** Cash balance */
+export interface CashBalance {
+  id: string;
+  portfolioId: string;
+  currency: string;
+  availableAmount: number;
+  reservedAmount: number;
+  updatedAt: string;
+}
+
 /** Financial goal */
 export interface FinancialGoal {
   id: string;
+  portfolioId: string;
   name: string;
   targetAmount: number;       // INR
   currentAmount: number;      // INR
   targetDate: string;         // ISO 8601
   progressPct: number;        // 0-100
+  status: GoalStatus;
   icon: string;               // emoji
+  isIllustrative: boolean;
+}
+
+/** Paper order */
+export interface PaperOrder {
+  id: string;
+  portfolioId: string;
+  instrumentId: string;
+  symbol: string;
+  instrumentName: string;
+  side: OrderSide;
+  orderType: OrderType;
+  quantity: number;
+  limitPrice: number | null;
+  status: OrderStatus;
+  isIllustrative: boolean;
+  placedAt: string;
+}
+
+/** Paper transaction / fill */
+export interface PaperTransaction {
+  id: string;
+  orderId: string | null;
+  portfolioId: string;
+  instrumentId: string;
+  symbol: string;
+  instrumentName: string;
+  side: OrderSide;
+  quantity: number;
+  fillPrice: number;
+  grossAmount: number;
+  fees: number;
+  netAmount: number;
+  currency: string;
+  executedAt: string;
+}
+
+/** Portfolio activity / audit record */
+export interface PortfolioActivity {
+  id: string;
+  portfolioId: string;
+  activityType: string;
+  title: string;
+  description: string;
+  isIllustrative: boolean;
+  createdAt: string;
 }
 
 /** Portfolio summary */
 export interface PortfolioSummary {
-  totalValue: number;         // INR
+  portfolioId: string;
+  portfolioName: string;
+  currency: string;
+  status: PortfolioStatus;
+  isIllustrative: boolean;
+  totalValue: number;         // INR (holdings + available cash)
+  holdingsValue: number;      // INR
+  cashAvailable: number;      // INR
   totalInvested: number;      // INR
   totalPnl: number;           // INR
   totalPnlPct: number;        // percentage
-  dayChange: number;          // INR
-  dayChangePct: number;       // percentage
   holdings: Holding[];
   allocation: AllocationSlice[];
   goals: FinancialGoal[];
