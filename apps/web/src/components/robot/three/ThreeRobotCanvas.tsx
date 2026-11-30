@@ -10,6 +10,8 @@ export type RobotAnimationClip =
   | "turn"
   | "wave"
   | "point"
+  | "thumbsUp"
+  | "nod"
   | "thinking"
   | "explain"
   | "celebrate"
@@ -31,9 +33,14 @@ export default function ThreeRobotCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const clipRef = useRef<RobotAnimationClip>(clip);
   const moodRef = useRef<RobotFaceMood>(faceMood);
+  const clipStartRef = useRef<number>(0);
+  const hoverRef = useRef<boolean>(false);
 
   useEffect(() => {
-    clipRef.current = clip;
+    if (clipRef.current !== clip) {
+      clipRef.current = clip;
+      clipStartRef.current = performance.now();
+    }
   }, [clip]);
 
   useEffect(() => {
@@ -56,31 +63,40 @@ export default function ThreeRobotCanvas({
       return;
     }
 
-    const width = container.clientWidth || 220;
-    const height = container.clientHeight || 280;
+    const getSize = () => ({
+      w: container.clientWidth || 240,
+      h: container.clientHeight || 320,
+    });
+
+    const initialSize = getSize();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    renderer.setSize(initialSize.w, initialSize.h);
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 30);
+    const camera = new THREE.PerspectiveCamera(
+      32,
+      initialSize.w / initialSize.h,
+      0.1,
+      30,
+    );
     camera.position.set(0, 1.38, 4.15);
     camera.lookAt(0, 1.12, 0);
 
-    // Lighting matching Finora futuristic blue/cyan/white studio
-    scene.add(new THREE.AmbientLight(0xd8ecff, 1.35));
+    // Studio 3-point + cyan rim lighting
+    scene.add(new THREE.AmbientLight(0xdceeff, 1.35));
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
-    keyLight.position.set(2.5, 4.2, 3.5);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
+    keyLight.position.set(2.4, 4.4, 3.6);
     scene.add(keyLight);
 
-    const cyanRim = new THREE.PointLight(0x00c9f5, 2.4, 8);
-    cyanRim.position.set(-2.0, 2.0, 1.4);
+    const cyanRim = new THREE.PointLight(0x00c9f5, 2.6, 8);
+    cyanRim.position.set(-2.1, 2.1, 1.5);
     scene.add(cyanRim);
 
-    const blueFill = new THREE.PointLight(0x087bee, 1.5, 8);
-    blueFill.position.set(2.0, 0.8, -1.2);
+    const blueFill = new THREE.PointLight(0x087bee, 1.6, 8);
+    blueFill.position.set(2.1, 0.9, -1.2);
     scene.add(blueFill);
 
     const rig = buildFinoraRobotRig();
@@ -90,19 +106,34 @@ export default function ThreeRobotCanvas({
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    let rafId = 0;
-    let lastTime = performance.now();
-    let elapsed = 0;
-
     const handleResize = () => {
-      if (!container) return;
-      const w = container.clientWidth || 220;
-      const h = container.clientHeight || 280;
+      const { w, h } = getSize();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(handleResize)
+        : null;
+    ro?.observe(container);
     window.addEventListener("resize", handleResize);
+
+    const onEnter = () => {
+      hoverRef.current = true;
+    };
+    const onLeave = () => {
+      hoverRef.current = false;
+    };
+    container.addEventListener("pointerenter", onEnter);
+    container.addEventListener("pointerleave", onLeave);
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let nextBlinkAt = 3.8;
+    let blinkUntil = 0;
 
     const animate = (now: number) => {
       rafId = window.requestAnimationFrame(animate);
@@ -110,130 +141,255 @@ export default function ThreeRobotCanvas({
         lastTime = now;
         return;
       }
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       if (!reducedMotion) {
         elapsed += dt;
       }
 
       const activeClip = clipRef.current;
-      const d = (cur: number, target: number, lambda = 7) =>
+      const clipAge = Math.max(0, (now - clipStartRef.current) / 1000);
+      const d = (cur: number, target: number, lambda = 8) =>
         reducedMotion ? target : THREE.MathUtils.damp(cur, target, lambda, dt);
 
-      // Periodic natural eye blink every ~5.5s during calm states
-      const blinkWindow = elapsed % 5.5;
-      const autoBlink =
-        !reducedMotion &&
-        (activeClip === "idle" || activeClip === "explain" || activeClip === "appear") &&
-        blinkWindow > 5.28;
-      try {
-        rig.face.draw(autoBlink ? "blink" : moodRef.current, elapsed * 3.5);
-      } catch {
-        // Ignore transient canvas drawing errors
+      // Variable natural blinking
+      if (!reducedMotion && elapsed >= nextBlinkAt) {
+        blinkUntil = elapsed + 0.16;
+        // Occasional double blink
+        const interval = Math.sin(elapsed * 13.7) > 0.65 ? 0.36 : 3.4 + ((elapsed * 1.7) % 3.2);
+        nextBlinkAt = elapsed + interval;
       }
+      const isBlinking = !reducedMotion && elapsed < blinkUntil;
 
-      // Default neutral targets
+      // Default idle targets (with natural pauses & weight shift)
+      const breath = Math.sin(elapsed * 1.9);
+      const weightShift = Math.sin(elapsed * 0.72) * 0.035;
+      const glance = hoverRef.current
+        ? 0
+        : Math.sin(elapsed * 0.55) * Math.max(0, Math.cos(elapsed * 0.27));
+
       let rootY = 0;
-      let rootRotY = Math.sin(elapsed * 0.6) * 0.08;
-      let hipsY = 0.92 + Math.sin(elapsed * 2.1) * 0.015;
-      let torsoRotX = 0;
+      let rootZ = 0;
+      let rootRotY = glance * 0.14;
+      let hipsX = weightShift;
+      let hipsY = 0.9 + breath * 0.012;
+      let hipsRotZ = -weightShift * 0.45;
+      let torsoRotX = breath * 0.025;
+      let torsoRotY = 0;
       let torsoRotZ = 0;
-      let headRotY = Math.sin(elapsed * 0.9) * 0.1;
-      let headRotX = Math.sin(elapsed * 1.4) * 0.04;
-      let headRotZ = 0;
-      let lShZ = 0.16 + Math.sin(elapsed * 2.0) * 0.04;
-      let lShX = 0;
-      let lElX = -0.22;
-      let rShZ = -0.16 - Math.sin(elapsed * 2.0) * 0.04;
-      let rShX = 0;
-      let rElX = -0.22;
+      let headRotX = breath * 0.02 + (hoverRef.current ? -0.05 : 0);
+      let headRotY = glance * 0.2;
+      let headRotZ = hoverRef.current ? 0.06 : Math.sin(elapsed * 0.42) * 0.04;
+      let lookX = glance * 0.65;
+      let lookY = 0;
+
+      // Arms
+      let lShZ = 0.17 + breath * 0.025;
+      let lShX = 0.04;
+      let lElX = -0.24;
+      let lWrZ = 0;
+      let lIndexCurl = 0.25;
+      let lOtherCurl = 0.35;
+      let lThumbCurl = 0.15;
+
+      let rShZ = -0.17 - breath * 0.025;
+      let rShX = 0.04;
+      let rElX = -0.24;
+      let rWrZ = 0;
+      let rIndexCurl = 0.25;
+      let rOtherCurl = 0.35;
+      let rThumbCurl = 0.15;
+
+      // Legs (grounded when standing)
       let lHipX = 0;
-      let lKneeX = 0;
+      let lKneeX = Math.max(0, weightShift * 1.4);
+      let lAnkleX = -lKneeX * 0.5;
       let rHipX = 0;
-      let rKneeX = 0;
+      let rKneeX = Math.max(0, -weightShift * 1.4);
+      let rAnkleX = -rKneeX * 0.5;
 
       if (activeClip === "walk") {
-        const stride = Math.sin(elapsed * 5.8);
-        hipsY = 0.92 + Math.abs(Math.cos(elapsed * 5.8)) * 0.045;
-        torsoRotX = 0.08;
-        lHipX = stride * 0.45;
-        rHipX = -stride * 0.45;
-        lKneeX = Math.max(0, -stride * 0.55);
-        rKneeX = Math.max(0, stride * 0.55);
-        lShX = -stride * 0.42;
-        rShX = stride * 0.42;
-        lElX = -0.35;
-        rElX = -0.35;
-      } else if (activeClip === "wave") {
-        rShZ = -2.35;
-        rShX = 0.25;
-        rElX = -0.75 + Math.sin(elapsed * 8.0) * 0.35;
-        headRotZ = -0.08;
-      } else if (activeClip === "point") {
-        rootRotY = -0.32;
-        lShZ = 1.28;
-        lShX = 0.45;
-        lElX = -0.08;
-        headRotY = -0.28;
-      } else if (activeClip === "thinking") {
-        rShZ = -0.55;
-        rShX = 1.05;
-        rElX = -1.65;
-        headRotZ = 0.14;
-        headRotY = 0.12;
-        lShZ = 0.22;
-      } else if (activeClip === "explain") {
-        lShZ = 0.42;
-        lShX = 0.38 + Math.sin(elapsed * 4.2) * 0.18;
-        lElX = -0.75 + Math.cos(elapsed * 4.2) * 0.15;
-        rShZ = -0.42;
-        rShX = 0.38 - Math.sin(elapsed * 4.2) * 0.18;
-        rElX = -0.75 - Math.cos(elapsed * 4.2) * 0.15;
-        headRotX = Math.sin(elapsed * 2.8) * 0.07;
-      } else if (activeClip === "celebrate") {
-        hipsY = 0.94 + Math.abs(Math.sin(elapsed * 6.5)) * 0.09;
-        lShZ = 2.45;
-        rShZ = -2.45;
-        lElX = -0.35;
-        rElX = -0.35;
-        headRotX = -0.1;
+        // Coordinated 4-phase gait with heel-to-toe ankle articulation & grounded stance
+        const phase = elapsed * 5.2;
+        const s = Math.sin(phase);
+        const c = Math.cos(phase);
+        hipsX = c * 0.025;
+        hipsRotZ = c * 0.04;
+        hipsY = 0.885 + Math.abs(c) * 0.032;
+        torsoRotX = 0.07;
+        torsoRotY = -s * 0.09;
+        headRotY = s * 0.05;
+        headRotX = -0.04;
+
+        lHipX = s * 0.44;
+        rHipX = -s * 0.44;
+        lKneeX = Math.max(0.05, -s * 0.52 + (c > 0 ? 0.18 : 0));
+        rKneeX = Math.max(0.05, s * 0.52 + (c < 0 ? 0.18 : 0));
+        lAnkleX = -lHipX * 0.35 + c * 0.22;
+        rAnkleX = -rHipX * 0.35 - c * 0.22;
+
+        lShX = -s * 0.42;
+        rShX = s * 0.42;
+        lElX = -0.38 - Math.max(0, -s) * 0.2;
+        rElX = -0.38 - Math.max(0, s) * 0.2;
       } else if (activeClip === "turn") {
-        rootRotY = Math.sin(elapsed * 1.8) * 0.75;
-      } else if (activeClip === "hide") {
-        rootRotY = 1.1;
-        torsoRotX = 0.12;
-        lShX = 0.65;
-        rShX = 0.65;
+        // Sequential turn: head first, then torso, then hips/feet
+        const t = Math.min(1, clipAge / 0.8);
+        const headLead = Math.sin(elapsed * 1.8) * 0.55;
+        headRotY = headLead;
+        torsoRotY = headLead * Math.min(1, t * 1.2) * 0.6;
+        rootRotY = headLead * Math.max(0, t - 0.15) * 0.85;
+        lHipX = Math.sin(elapsed * 3.6) * 0.12;
+        rHipX = -lHipX;
+      } else if (activeClip === "wave") {
+        rShZ = -2.32;
+        rShX = 0.28;
+        rElX = -0.78 + Math.sin(elapsed * 7.2) * 0.34;
+        rWrZ = Math.sin(elapsed * 7.2) * 0.22;
+        rIndexCurl = 0.05;
+        rOtherCurl = 0.05;
+        headRotZ = -0.09;
+        headRotY = 0.06;
+      } else if (activeClip === "point") {
+        // Turn toward dashboard charts on left & point with extended index finger
+        rootRotY = -0.36;
+        torsoRotY = -0.14;
+        headRotY = -0.26;
+        lookX = -0.75;
+        lShZ = 1.28;
+        lShX = 0.46;
+        lElX = -0.06;
+        lIndexCurl = 0.0;
+        lOtherCurl = 1.35;
+        lThumbCurl = 0.85;
+      } else if (activeClip === "thumbsUp") {
+        rShZ = -0.45;
+        rShX = 0.95;
+        rElX = -1.15;
+        rWrZ = -0.4;
+        rIndexCurl = 1.35;
+        rOtherCurl = 1.35;
+        rThumbCurl = -0.35;
+        headRotX = Math.sin(elapsed * 5.0) * 0.08;
+      } else if (activeClip === "nod") {
+        headRotX = Math.sin(elapsed * 7.5) * 0.18;
+        torsoRotX = Math.sin(elapsed * 7.5) * 0.04;
+      } else if (activeClip === "thinking") {
+        rShZ = -0.52;
+        rShX = 1.08;
+        rElX = -1.68;
+        rIndexCurl = 0.6;
+        rOtherCurl = 1.1;
+        headRotZ = 0.14;
+        headRotY = 0.14;
+        lookX = 0.45;
+        lookY = -0.35;
+      } else if (activeClip === "explain") {
+        lShZ = 0.44;
+        lShX = 0.4 + Math.sin(elapsed * 3.8) * 0.18;
+        lElX = -0.78 + Math.cos(elapsed * 3.8) * 0.15;
+        lIndexCurl = 0.12;
+        lOtherCurl = 0.15;
+        rShZ = -0.44;
+        rShX = 0.4 - Math.sin(elapsed * 3.8) * 0.18;
+        rElX = -0.78 - Math.cos(elapsed * 3.8) * 0.15;
+        rIndexCurl = 0.12;
+        rOtherCurl = 0.15;
+        headRotX = Math.sin(elapsed * 2.6) * 0.07;
+        headRotY = Math.sin(elapsed * 1.3) * 0.1;
+      } else if (activeClip === "celebrate") {
+        const bounce = Math.abs(Math.sin(elapsed * 5.8));
+        hipsY = 0.87 + bounce * 0.08;
+        lKneeX = (1 - bounce) * 0.24;
+        rKneeX = (1 - bounce) * 0.24;
+        lAnkleX = -lKneeX * 0.5;
+        rAnkleX = -rKneeX * 0.5;
+        lShZ = 2.42;
+        rShZ = -2.42;
+        lElX = -0.32;
+        rElX = -0.32;
+        headRotX = -0.09;
       } else if (activeClip === "appear") {
-        rootY = Math.sin(elapsed * 3.0) * 0.02;
-        lShZ = 0.28;
-        rShZ = -0.75;
-        rElX = -0.55;
+        // Step forward from panel edge & wave
+        const t = Math.min(1, clipAge / 0.65);
+        rootZ = (1 - t) * -0.45;
+        rootRotY = (1 - t) * 0.75;
+        rShZ = -1.95;
+        rShX = 0.22;
+        rElX = -0.72 + Math.sin(elapsed * 6.5) * 0.25;
+      } else if (activeClip === "hide") {
+        // Turn toward edge, step back, reach to grab panel
+        rootRotY = 1.05;
+        rootZ = -0.25;
+        torsoRotX = 0.12;
+        lShX = 0.72;
+        rShX = 0.72;
+        lHipX = Math.sin(elapsed * 5) * 0.25;
+        rHipX = -lHipX;
       }
 
+      // Draw expressive face with gaze & variable blinking
+      try {
+        rig.face.draw(
+          isBlinking ? "blink" : moodRef.current,
+          elapsed * 3.5,
+          lookX,
+          lookY,
+        );
+      } catch {
+        // Ignore transient canvas errors
+      }
+
+      // Apply smooth damped joint transforms
       rig.root.position.y = d(rig.root.position.y, rootY);
-      rig.root.rotation.y = d(rig.root.rotation.y, rootRotY);
-      rig.hips.position.y = d(rig.hips.position.y, hipsY);
+      rig.root.position.z = d(rig.root.position.z, rootZ, 6);
+      rig.root.rotation.y = d(rig.root.rotation.y, rootRotY, 6);
+
+      rig.hips.position.x = d(rig.hips.position.x, hipsX, 6);
+      rig.hips.position.y = d(rig.hips.position.y, hipsY, 9);
+      rig.hips.rotation.z = d(rig.hips.rotation.z, hipsRotZ, 6);
+
       rig.torso.rotation.x = d(rig.torso.rotation.x, torsoRotX);
+      rig.torso.rotation.y = d(rig.torso.rotation.y, torsoRotY);
       rig.torso.rotation.z = d(rig.torso.rotation.z, torsoRotZ);
-      rig.head.rotation.y = d(rig.head.rotation.y, headRotY);
-      rig.head.rotation.x = d(rig.head.rotation.x, headRotX);
-      rig.head.rotation.z = d(rig.head.rotation.z, headRotZ);
-      rig.antenna.rotation.z = -0.26 + Math.sin(elapsed * 3.2) * 0.06;
 
-      rig.leftShoulder.rotation.z = d(rig.leftShoulder.rotation.z, lShZ);
-      rig.leftShoulder.rotation.x = d(rig.leftShoulder.rotation.x, lShX);
-      rig.leftElbow.rotation.x = d(rig.leftElbow.rotation.x, lElX);
-      rig.rightShoulder.rotation.z = d(rig.rightShoulder.rotation.z, rShZ);
-      rig.rightShoulder.rotation.x = d(rig.rightShoulder.rotation.x, rShX);
-      rig.rightElbow.rotation.x = d(rig.rightElbow.rotation.x, rElX);
+      rig.head.rotation.x = d(rig.head.rotation.x, headRotX, 9);
+      rig.head.rotation.y = d(rig.head.rotation.y, headRotY, 9);
+      rig.head.rotation.z = d(rig.head.rotation.z, headRotZ, 9);
+      rig.antenna.rotation.z = -0.26 + Math.sin(elapsed * 3.1) * 0.06;
 
-      rig.leftHip.rotation.x = d(rig.leftHip.rotation.x, lHipX);
-      rig.leftKnee.rotation.x = d(rig.leftKnee.rotation.x, lKneeX);
-      rig.rightHip.rotation.x = d(rig.rightHip.rotation.x, rHipX);
-      rig.rightKnee.rotation.x = d(rig.rightKnee.rotation.x, rKneeX);
+      // Left arm + fingers
+      rig.leftArm.shoulder.rotation.z = d(rig.leftArm.shoulder.rotation.z, lShZ);
+      rig.leftArm.shoulder.rotation.x = d(rig.leftArm.shoulder.rotation.x, lShX);
+      rig.leftArm.elbow.rotation.x = d(rig.leftArm.elbow.rotation.x, lElX);
+      rig.leftArm.wrist.rotation.z = d(rig.leftArm.wrist.rotation.z, lWrZ, 10);
+      rig.leftArm.indexFinger.rotation.x = d(rig.leftArm.indexFinger.rotation.x, lIndexCurl, 12);
+      rig.leftArm.otherFingers.rotation.x = d(rig.leftArm.otherFingers.rotation.x, lOtherCurl, 12);
+      rig.leftArm.thumb.rotation.z = d(rig.leftArm.thumb.rotation.z, lThumbCurl, 12);
 
-      rig.holoPad.rotation.y = elapsed * 0.7;
+      // Right arm + fingers
+      rig.rightArm.shoulder.rotation.z = d(rig.rightArm.shoulder.rotation.z, rShZ);
+      rig.rightArm.shoulder.rotation.x = d(rig.rightArm.shoulder.rotation.x, rShX);
+      rig.rightArm.elbow.rotation.x = d(rig.rightArm.elbow.rotation.x, rElX);
+      rig.rightArm.wrist.rotation.z = d(rig.rightArm.wrist.rotation.z, rWrZ, 10);
+      rig.rightArm.indexFinger.rotation.x = d(rig.rightArm.indexFinger.rotation.x, rIndexCurl, 12);
+      rig.rightArm.otherFingers.rotation.x = d(rig.rightArm.otherFingers.rotation.x, rOtherCurl, 12);
+      rig.rightArm.thumb.rotation.z = d(rig.rightArm.thumb.rotation.z, rThumbCurl, 12);
+
+      // Legs + ankles
+      rig.leftLeg.hip.rotation.x = d(rig.leftLeg.hip.rotation.x, lHipX, 9);
+      rig.leftLeg.knee.rotation.x = d(rig.leftLeg.knee.rotation.x, lKneeX, 9);
+      rig.leftLeg.ankle.rotation.x = d(rig.leftLeg.ankle.rotation.x, lAnkleX, 9);
+
+      rig.rightLeg.hip.rotation.x = d(rig.rightLeg.hip.rotation.x, rHipX, 9);
+      rig.rightLeg.knee.rotation.x = d(rig.rightLeg.knee.rotation.x, rKneeX, 9);
+      rig.rightLeg.ankle.rotation.x = d(rig.rightLeg.ankle.rotation.x, rAnkleX, 9);
+
+      // Subtle holographic ring rotation & contact shadow scaling
+      rig.holoPad.rotation.y = elapsed * 0.55;
+      const shadowScale = 1 - Math.max(0, hipsY - 0.9) * 1.4;
+      rig.contactShadow.scale.set(shadowScale, shadowScale, 1);
 
       renderer.render(scene, camera);
     };
@@ -242,7 +398,10 @@ export default function ThreeRobotCanvas({
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
       window.removeEventListener("resize", handleResize);
+      container.removeEventListener("pointerenter", onEnter);
+      container.removeEventListener("pointerleave", onLeave);
       rig.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

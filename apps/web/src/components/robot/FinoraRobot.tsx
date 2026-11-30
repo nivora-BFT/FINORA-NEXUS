@@ -51,13 +51,13 @@ export function FinoraRobot() {
           data-robot-mode="active-3d"
           data-robot-state={state}
         >
-          <div className="w-44 h-56 relative">
+          <div className="w-52 h-64 relative">
             {webglFallback ? (
               <div className="w-full h-full flex flex-col items-center justify-center">
                 <img
                   src="/assets/robot/front.png"
                   alt="Finora AI Robot (2D Fallback)"
-                  className="h-44 w-auto object-contain finora-robot-bob"
+                  className="h-48 w-auto object-contain finora-robot-bob"
                 />
                 <span className="text-[9px] text-[#8DEEFF] opacity-80">
                   2D Fallback
@@ -79,14 +79,22 @@ export function FinoraRobot() {
               </Suspense>
             )}
           </div>
-          <div className="flex items-center gap-1 -mt-2">
+          <div className="flex flex-wrap justify-center items-center gap-1 -mt-2 max-w-[230px]">
             <button
               type="button"
-              onClick={() => triggerGesture("CELEBRATING", 2000)}
+              onClick={() => triggerGesture("GREETING", 2000)}
               className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
-              title="Wave / Celebrate"
+              title="Wave"
             >
               Wave
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerGesture("THUMBS_UP", 2000)}
+              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
+              title="Thumbs Up"
+            >
+              Thumbs Up
             </button>
             <button
               type="button"
@@ -104,6 +112,14 @@ export function FinoraRobot() {
             >
               Walk
             </button>
+            <button
+              type="button"
+              onClick={() => triggerGesture("CELEBRATING", 2000)}
+              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#FFD86B] border border-[#F5B928]/35"
+              title="Celebrate"
+            >
+              Celebrate
+            </button>
           </div>
         </div>
 
@@ -112,7 +128,9 @@ export function FinoraRobot() {
           <RobotAssistantPanel
             pageContext={pageContext}
             onStateChange={(next) => {
-              if (next === "thinking") triggerGesture("THINKING");
+              if (next === "listening") triggerGesture("LISTENING");
+              else if (next === "thinking") triggerGesture("THINKING");
+              else if (next === "pointing") triggerGesture("POINTING", 2600);
               else if (next === "speaking") triggerGesture("SPEAKING", 3500);
               else if (next === "offline") triggerGesture("OFFLINE");
               else triggerGesture("IDLE");

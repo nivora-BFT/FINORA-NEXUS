@@ -360,7 +360,9 @@ export function Dashboard() {
             pageContext={pageContext}
             className="!w-full"
             onStateChange={(next) => {
-              if (next === "thinking") triggerGesture("THINKING");
+              if (next === "listening") triggerGesture("LISTENING");
+              else if (next === "thinking") triggerGesture("THINKING");
+              else if (next === "pointing") triggerGesture("POINTING", 2600);
               else if (next === "speaking") triggerGesture("SPEAKING", 3500);
               else if (next === "offline") triggerGesture("OFFLINE");
               else triggerGesture("IDLE");
@@ -374,20 +376,27 @@ export function Dashboard() {
             className="glass-card p-3 flex flex-col items-center overflow-hidden"
             style={{
               background:
-                "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.14), rgba(6, 17, 47, 0.85))",
+                "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.16), rgba(6, 17, 47, 0.88))",
             }}
           >
-            <div className="w-full flex items-center justify-between px-1 mb-1">
+            <div className="w-full flex flex-wrap items-center justify-between gap-1.5 px-1 mb-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C9F5]">
                 3D AI Companion · {robotState}
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => triggerGesture("CELEBRATING", 2000)}
+                  onClick={() => triggerGesture("GREETING", 2000)}
                   className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
                 >
-                  Celebrate
+                  Wave
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerGesture("THUMBS_UP", 2000)}
+                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
+                >
+                  Thumbs Up
                 </button>
                 <button
                   type="button"
@@ -403,10 +412,17 @@ export function Dashboard() {
                 >
                   Walk
                 </button>
+                <button
+                  type="button"
+                  onClick={() => triggerGesture("CELEBRATING", 2000)}
+                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#FFD86B] border border-[#F5B928]/30"
+                >
+                  Celebrate
+                </button>
               </div>
             </div>
 
-            <div className="w-full h-64">
+            <div className="w-full h-80">
               {webglFallback ? (
                 <div className="w-full h-full flex flex-col items-center justify-center">
                   <img

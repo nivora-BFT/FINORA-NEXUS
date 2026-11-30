@@ -11,7 +11,9 @@ interface ChatMessage {
 
 interface RobotAssistantPanelProps {
   pageContext: FinancialPageContext;
-  onStateChange?: (next: "thinking" | "speaking" | "offline" | "idle") => void;
+  onStateChange?: (
+    next: "listening" | "thinking" | "pointing" | "speaking" | "offline" | "idle",
+  ) => void;
   onClose: () => void;
   onHideRobot: () => void;
   className?: string;
@@ -39,7 +41,10 @@ export function RobotAssistantPanel({
     ]);
     setInput("");
     setLoading(true);
-    onStateChange?.("thinking");
+    onStateChange?.("listening");
+    const thinkTimer = window.setTimeout(() => {
+      onStateChange?.("thinking");
+    }, 380);
 
     try {
       const res = await sendAiChat({
@@ -53,10 +58,17 @@ export function RobotAssistantPanel({
           highlights: pageContext.highlights,
         },
       });
+      window.clearTimeout(thinkTimer);
       if (res.conversationId) {
         setConversationId(res.conversationId);
       }
-      onStateChange?.(res.connected ? "speaking" : "offline");
+      if (!res.connected) {
+        onStateChange?.("offline");
+      } else if (/\b(chart|allocation|performance|risk|portfolio)\b/i.test(trimmed)) {
+        onStateChange?.("pointing");
+      } else {
+        onStateChange?.("speaking");
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -69,6 +81,7 @@ export function RobotAssistantPanel({
         },
       ]);
     } catch (err) {
+      window.clearTimeout(thinkTimer);
       onStateChange?.("offline");
       setMessages((prev) => [
         ...prev,

@@ -12,6 +12,7 @@ export type RobotState =
   | "PEEKING"
   | "CLICKED"
   | "APPEARING"
+  | "GREETING"
   | "STANDING"
   | "IDLE"
   | "LISTENING"
@@ -22,6 +23,8 @@ export type RobotState =
   | "CELEBRATING"
   | "WALKING"
   | "TURNING"
+  | "THUMBS_UP"
+  | "NODDING"
   | "HIDING"
   | "MINIMIZED"
   | "OFFLINE"
@@ -37,8 +40,14 @@ export function mapStateTo3DClip(state: RobotState): {
     case "APPEARING":
     case "STANDING":
       return { clip: "appear", mood: "happy" };
+    case "GREETING":
+      return { clip: "wave", mood: "happy" };
     case "LISTENING":
-      return { clip: "turn", mood: "listening" };
+      return { clip: "nod", mood: "listening" };
+    case "NODDING":
+      return { clip: "nod", mood: "happy" };
+    case "THUMBS_UP":
+      return { clip: "thumbsUp", mood: "excited" };
     case "THINKING":
       return { clip: "thinking", mood: "thinking" };
     case "SPEAKING":
@@ -48,7 +57,7 @@ export function mapStateTo3DClip(state: RobotState): {
     case "POINTING":
       return { clip: "point", mood: "happy" };
     case "CELEBRATING":
-      return { clip: "celebrate", mood: "excited" };
+      return { clip: "celebrate", mood: "celebrating" };
     case "WALKING":
       return { clip: "walk", mood: "happy" };
     case "TURNING":
@@ -57,7 +66,7 @@ export function mapStateTo3DClip(state: RobotState): {
       return { clip: "hide", mood: "winking" };
     case "OFFLINE":
     case "ERROR":
-      return { clip: "idle", mood: "surprised" };
+      return { clip: "idle", mood: "concerned" };
     default:
       return { clip: "idle", mood: "happy" };
   }
@@ -169,12 +178,15 @@ export function useRobotStateMachine() {
   const triggerGesture = useCallback(
     (
       gesture:
+        | "GREETING"
         | "LISTENING"
         | "THINKING"
         | "SPEAKING"
         | "POINTING"
         | "EXPLAINING"
         | "CELEBRATING"
+        | "THUMBS_UP"
+        | "NODDING"
         | "WALKING"
         | "TURNING"
         | "OFFLINE"

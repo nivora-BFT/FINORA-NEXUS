@@ -6,8 +6,11 @@ export type RobotFaceMood =
   | "thinking"
   | "surprised"
   | "winking"
-  | "speaking"
   | "listening"
+  | "speaking"
+  | "confused"
+  | "celebrating"
+  | "concerned"
   | "blink";
 
 export function createRobotFaceTexture() {
@@ -20,23 +23,31 @@ export function createRobotFaceTexture() {
 
   let lastKey = "";
 
-  function draw(mood: RobotFaceMood, speakPhase = 0) {
-    const mouthStep = mood === "speaking" ? Math.round(speakPhase * 4) : 0;
-    const key = `${mood}:${mouthStep}`;
+  function draw(
+    mood: RobotFaceMood,
+    speakPhase = 0,
+    lookX = 0,
+    lookY = 0,
+  ) {
+    const mouthStep = mood === "speaking" ? Math.abs(Math.round(speakPhase * 4)) % 4 : 0;
+    const gx = Math.round(THREE.MathUtils.clamp(lookX, -1, 1) * 6);
+    const gy = Math.round(THREE.MathUtils.clamp(lookY, -1, 1) * 4);
+    const key = `${mood}:${mouthStep}:${gx}:${gy}`;
     if (key === lastKey) return;
     lastKey = key;
 
-    // Deep navy visor background
+    // Deep navy visor background with subtle vertical gradient
     const grad = ctx.createLinearGradient(0, 0, 0, 160);
-    grad.addColorStop(0, "#030D26");
+    grad.addColorStop(0, "#020A1E");
+    grad.addColorStop(0.55, "#051438");
     grad.addColorStop(1, "#071B49");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 160);
 
-    // Subtle visor sheen
-    ctx.fillStyle = "rgba(0, 201, 245, 0.06)";
+    // Subtle glass visor reflection
+    ctx.fillStyle = "rgba(141, 238, 255, 0.07)";
     ctx.beginPath();
-    ctx.ellipse(128, 28, 108, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(128, 24, 112, 22, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#00E5FF";
@@ -45,6 +56,10 @@ export function createRobotFaceTexture() {
     ctx.shadowBlur = 12;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+
+    const lx = 84 + gx;
+    const rx = 172 + gx;
+    const ey = 68 + gy;
 
     const drawHappyArc = (cx: number, cy: number, r = 22) => {
       ctx.lineWidth = 10;
@@ -62,70 +77,108 @@ export function createRobotFaceTexture() {
       ctx.stroke();
     };
 
-    const drawCircleEye = (cx: number, cy: number, r = 18) => {
+    const drawCircleEye = (cx: number, cy: number, r = 18, pupilR = 5) => {
       ctx.lineWidth = 8;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.arc(cx + gx * 0.35, cy + gy * 0.35, pupilR, 0, Math.PI * 2);
       ctx.fill();
     };
 
-    // Eyes
+    // Eyes by mood
     if (mood === "blink") {
       ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.moveTo(64, 72);
-      ctx.lineTo(104, 72);
-      ctx.moveTo(152, 72);
-      ctx.lineTo(192, 72);
+      ctx.moveTo(lx - 20, ey + 4);
+      ctx.lineTo(lx + 20, ey + 4);
+      ctx.moveTo(rx - 20, ey + 4);
+      ctx.lineTo(rx + 20, ey + 4);
       ctx.stroke();
-    } else if (mood === "excited") {
-      drawChevronEye(84, 68, 1);
-      drawChevronEye(172, 68, -1);
+    } else if (mood === "excited" || mood === "celebrating") {
+      drawChevronEye(lx, ey, 1);
+      drawChevronEye(rx, ey, -1);
+      if (mood === "celebrating") {
+        ctx.fillStyle = "#FFD86B";
+        ctx.shadowColor = "#F5B928";
+        ctx.beginPath();
+        ctx.arc(40, 44, 4, 0, Math.PI * 2);
+        ctx.arc(216, 44, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#00E5FF";
+        ctx.shadowColor = "#00C9F5";
+      }
     } else if (mood === "surprised") {
-      drawCircleEye(84, 68, 19);
-      drawCircleEye(172, 68, 19);
+      drawCircleEye(lx, ey, 19, 6);
+      drawCircleEye(rx, ey, 19, 6);
     } else if (mood === "listening") {
-      drawCircleEye(84, 68, 16);
-      drawCircleEye(172, 68, 16);
+      drawCircleEye(lx, ey, 16, 6);
+      drawCircleEye(rx, ey, 16, 6);
     } else if (mood === "winking") {
-      drawHappyArc(84, 68, 22);
-      drawChevronEye(172, 68, -1);
+      drawHappyArc(lx, ey, 22);
+      drawChevronEye(rx, ey, -1);
     } else if (mood === "thinking") {
       ctx.lineWidth = 9;
       ctx.beginPath();
-      ctx.arc(84, 70, 14, 0, Math.PI * 2);
+      ctx.arc(lx, ey + 2, 13, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(150, 68);
-      ctx.lineTo(192, 64);
+      ctx.moveTo(rx - 20, ey);
+      ctx.lineTo(rx + 20, ey - 5);
       ctx.stroke();
+    } else if (mood === "confused") {
+      drawCircleEye(lx, ey + 2, 14, 4);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(rx, ey - 4, 16, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    } else if (mood === "concerned") {
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(lx - 18, ey - 8);
+      ctx.lineTo(lx + 16, ey - 16);
+      ctx.moveTo(rx - 16, ey - 16);
+      ctx.lineTo(rx + 18, ey - 8);
+      ctx.stroke();
+      drawCircleEye(lx, ey + 6, 12, 4);
+      drawCircleEye(rx, ey + 6, 12, 4);
     } else {
-      drawHappyArc(84, 68, 22);
-      drawHappyArc(172, 68, 22);
+      // happy & speaking default eyes
+      drawHappyArc(lx, ey, 22);
+      drawHappyArc(rx, ey, 22);
     }
 
-    // Mouth
+    // Mouth by mood
     ctx.lineWidth = 6;
+    const mx = 128 + Math.round(gx * 0.4);
+    const my = 112 + Math.round(gy * 0.3);
     if (mood === "speaking") {
-      const openH = Math.max(3, 4 + (Math.abs(mouthStep) % 3) * 4);
+      const openH = Math.max(3, 3 + (mouthStep % 3) * 4);
       ctx.beginPath();
-      ctx.ellipse(128, 114, 16, openH, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx, my + 2, 15, openH, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (mood === "thinking") {
       ctx.beginPath();
-      ctx.moveTo(116, 116);
-      ctx.lineTo(142, 112);
+      ctx.moveTo(mx - 12, my + 4);
+      ctx.lineTo(mx + 14, my);
+      ctx.stroke();
+    } else if (mood === "confused") {
+      ctx.beginPath();
+      ctx.moveTo(mx - 14, my + 4);
+      ctx.quadraticCurveTo(mx, my - 2, mx + 14, my + 5);
+      ctx.stroke();
+    } else if (mood === "concerned") {
+      ctx.beginPath();
+      ctx.arc(mx, my + 14, 14, Math.PI * 1.2, Math.PI * 1.8);
       ctx.stroke();
     } else if (mood === "surprised") {
       ctx.beginPath();
-      ctx.arc(128, 116, 8, 0, Math.PI * 2);
+      ctx.arc(mx, my + 4, 8, 0, Math.PI * 2);
       ctx.stroke();
     } else {
       ctx.beginPath();
-      ctx.arc(128, 108, 16, Math.PI * 0.2, Math.PI * 0.8);
+      ctx.arc(mx, my - 4, 16, Math.PI * 0.2, Math.PI * 0.8);
       ctx.stroke();
     }
 
@@ -142,10 +195,10 @@ export function createChestChartTexture() {
   canvas.height = 144;
   const ctx = canvas.getContext("2d")!;
 
-  ctx.fillStyle = "#04102E";
+  ctx.fillStyle = "#030D26";
   ctx.fillRect(0, 0, 192, 144);
 
-  // Glowing growth bars
+  // Glowing growth bars matching official mascot chest screen
   ctx.shadowColor = "#00C9F5";
   ctx.shadowBlur = 10;
   const bars = [26, 42, 36, 58, 76];
@@ -175,6 +228,22 @@ export function createChestChartTexture() {
   ctx.lineTo(154, 48);
   ctx.stroke();
 
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function createContactShadowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  grad.addColorStop(0, "rgba(2, 8, 24, 0.72)");
+  grad.addColorStop(0.55, "rgba(2, 8, 24, 0.32)");
+  grad.addColorStop(1, "rgba(2, 8, 24, 0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
