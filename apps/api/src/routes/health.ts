@@ -1,13 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { checkDatabaseConnection } from "../db/index.js";
+import { defaultAiProvider } from "../ai/provider.js";
 
 export async function healthRoutes(app: FastifyInstance) {
   app.get("/api/health", async (_req, reply) => {
     const uptime = process.uptime();
-    const dbConnected = await checkDatabaseConnection();
-
-    // AI integration is explicitly excluded in Phase 2A
-    const aiAvailable = false;
+    const [dbConnected, aiStatus] = await Promise.all([
+      checkDatabaseConnection(),
+      defaultAiProvider.checkHealth(),
+    ]);
 
     const health = {
       success: true,
@@ -18,7 +19,7 @@ export async function healthRoutes(app: FastifyInstance) {
         services: {
           api: true,
           database: dbConnected,
-          ai: aiAvailable,
+          ai: aiStatus.connected,
         },
       },
       timestamp: new Date().toISOString(),

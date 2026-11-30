@@ -20,7 +20,7 @@ describe("Health endpoint", () => {
     assert.equal(body.data.status, "ok");
     assert.equal(body.data.services.api, true);
     assert.equal(body.data.services.database, true);
-    assert.equal(body.data.services.ai, false);
+    assert.equal(typeof body.data.services.ai, "boolean");
     assert.ok(body.timestamp);
 
     await app.close();

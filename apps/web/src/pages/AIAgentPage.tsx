@@ -1,57 +1,299 @@
+import { useCallback, useEffect, useState } from "react";
+import type {
+  AiConversationItem,
+  AiDataSources,
+  AiStatusResponse,
+} from "@finora/shared";
+import {
+  deleteAiConversation,
+  fetchAiConversations,
+  fetchAiStatus,
+  sendAiChat,
+} from "../lib/api";
+
+const QUICK_PROMPTS = [
+  "Summarize my portfolio allocation and cash position.",
+  "Explain my financial goals progress.",
+  "What risk metrics are available vs unavailable right now?",
+];
+
 export function AIAgentPage() {
+  const [status, setStatus] = useState<AiStatusResponse | null>(null);
+  const [conversations, setConversations] = useState<AiConversationItem[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<
+    {
+      role: "user" | "assistant";
+      content: string;
+      sources?: AiDataSources | null;
+      model?: string | null;
+    }[]
+  >([]);
+  const [input, setInput] = useState("");
+  const [persistHistory, setPersistHistory] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadInitial = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [st, convs] = await Promise.all([
+        fetchAiStatus(),
+        fetchAiConversations(),
+      ]);
+      setStatus(st);
+      setConversations(convs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load AI status");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadInitial();
+  }, [loadInitial]);
+
+  const handleSend = async (promptText?: string) => {
+    const text = (promptText ?? input).trim();
+    if (!text || sending) return;
+    setError(null);
+    setSending(true);
+    if (!promptText) setInput("");
+
+    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    try {
+      const res = await sendAiChat({
+        conversationId: activeConvId ?? undefined,
+        message: text,
+        persistHistory,
+      });
+      if (res.conversationId) {
+        setActiveConvId(res.conversationId);
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: res.reply,
+          sources: res.sources,
+          model: `${res.provider}/${res.model}`,
+        },
+      ]);
+      if (persistHistory) {
+        setConversations(await fetchAiConversations());
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI request failed");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSelectConv = (conv: AiConversationItem) => {
+    setActiveConvId(conv.id);
+    setMessages(
+      conv.messages.map((m) => ({
+        role: m.role,
+        content: m.content,
+        sources: m.dataSources,
+        model: m.model,
+      })),
+    );
+  };
+
+  const handleDeleteConv = async (id: string) => {
+    await deleteAiConversation(id);
+    if (activeConvId === id) {
+      setActiveConvId(null);
+      setMessages([]);
+    }
+    setConversations(await fetchAiConversations());
+  };
+
+  if (loading) {
+    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
+  }
+
+  const connected = Boolean(status?.connected);
+
   return (
-    <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
-      <div className="glass-card-dark p-8 relative overflow-hidden">
+    <div className="space-y-6 animate-fade-in">
+      {/* Status Banner */}
+      <div className="glass-card-dark p-6 relative overflow-hidden">
         <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-gradient-to-br from-finora-blue/30 to-finora-violet/30 blur-3xl" />
-        <div className="relative z-10 space-y-4">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-finora-blue to-finora-violet flex items-center justify-center text-2xl">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-finora-blue to-finora-violet flex items-center justify-center text-xl">
               🤖
             </div>
             <div>
-              <h1 className="text-lg font-extrabold text-white">AI Wealth Agent</h1>
+              <h1 className="text-base font-extrabold text-white">
+                Local AI Wealth Agent
+              </h1>
               <div className="flex items-center gap-2 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="text-xs font-semibold text-amber-300">
-                  Agent Status: Not Connected
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    connected ? "bg-finora-emerald" : "bg-amber-400"
+                  }`}
+                />
+                <span className="text-xs font-semibold text-gray-200">
+                  {connected
+                    ? `Connected · ${status?.provider} (${status?.model})`
+                    : `Disconnected · ${status?.reason || "Ollama unavailable"}`}
                 </span>
               </div>
             </div>
           </div>
 
-          <p className="text-xs text-gray-300 leading-relaxed max-w-2xl">
-            In Phase 2B, the AI Wealth Agent is intentionally disconnected. Finora
-            never simulates AI responses or presents placeholder answers as real
-            financial analysis. Local Ollama integration is scheduled for a future
-            approved phase at ₹0 cost.
-          </p>
+          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={persistHistory}
+              onChange={(e) => setPersistHistory(e.target.checked)}
+              className="rounded"
+            />
+            Save conversation history
+          </label>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="glass-card p-6">
-          <h2 className="text-sm font-bold text-gray-900 mb-3">
-            Working Now (Phase 2B)
-          </h2>
-          <ul className="space-y-2 text-xs text-gray-700">
-            <li>✅ PostgreSQL 16 persistent portfolio & cash ledger</li>
-            <li>✅ Atomic paper trading (BUY / SELL) with idempotency protection</li>
-            <li>✅ Financial goals creation, tracking & updates</li>
-            <li>✅ Deterministic concentration & allocation drift risk metrics</li>
-            <li>✅ Immutable transaction fills & audit activity log</li>
-          </ul>
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        {/* Saved Conversations */}
+        <div className="lg:col-span-1 glass-card p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
+              History
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveConvId(null);
+                setMessages([]);
+              }}
+              className="text-[11px] font-semibold text-finora-blue hover:underline"
+            >
+              + New Chat
+            </button>
+          </div>
+          {conversations.length === 0 ? (
+            <p className="text-[11px] text-gray-500 py-4 text-center">
+              No saved conversations.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {conversations.map((c) => (
+                <div
+                  key={c.id}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs ${
+                    activeConvId === c.id
+                      ? "bg-blue-50 text-finora-blue font-semibold"
+                      : "hover:bg-gray-100 text-gray-700"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectConv(c)}
+                    className="truncate text-left flex-1"
+                  >
+                    {c.title}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteConv(c.id)}
+                    className="text-[10px] text-gray-400 hover:text-red-500"
+                    aria-label="Delete conversation"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="glass-card p-6">
-          <h2 className="text-sm font-bold text-gray-900 mb-3">
-            Planned Future AI Capabilities (Not Active)
-          </h2>
-          <ul className="space-y-2 text-xs text-gray-500">
-            <li>⏳ Local Ollama (`qwen3:1.7b`) portfolio explanation adapter</li>
-            <li>⏳ Deterministic quant-grounded rebalancing commentary</li>
-            <li>⏳ Goal feasibility & SIP projection Q&A</li>
-            <li>⏳ Educational Indian tax-lot (STCG/LTCG) summaries</li>
-          </ul>
+        {/* Chat Area */}
+        <div className="lg:col-span-3 glass-card p-6 flex flex-col space-y-4 min-h-[420px]">
+          <div className="flex flex-wrap gap-2">
+            {QUICK_PROMPTS.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={sending}
+                onClick={() => void handleSend(q)}
+                className="text-[11px] rounded-full border border-gray-200 bg-white px-3 py-1 hover:bg-gray-50 text-gray-700"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto max-h-[420px] pr-1">
+            {messages.length === 0 ? (
+              <p className="text-xs text-gray-500 py-12 text-center">
+                Ask about your portfolio, goals, risk concentration, or data freshness.
+                Responses are grounded in PostgreSQL records and never fabricate prices.
+              </p>
+            ) : (
+              messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={`rounded-2xl p-4 text-xs leading-relaxed ${
+                    m.role === "user"
+                      ? "bg-finora-blue text-white ml-8"
+                      : "bg-gray-50 border border-gray-200/80 text-gray-800 mr-4"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  {m.sources && (
+                    <div className="mt-3 pt-2 border-t border-gray-200/80 text-[10px] text-gray-500 space-y-0.5">
+                      <p>
+                        <strong>Source:</strong> {m.sources.portfolioBasis} ·{" "}
+                        <strong>Freshness:</strong> {m.sources.freshnessSummary}
+                      </p>
+                      {m.sources.unavailableMetrics.length > 0 && (
+                        <p>
+                          <strong>Unavailable:</strong>{" "}
+                          {m.sources.unavailableMetrics.join("; ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSend();
+            }}
+            className="flex gap-2 pt-2 border-t border-gray-100"
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask Finora AI about your paper portfolio..."
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              className="btn-primary text-xs px-5 disabled:opacity-50"
+            >
+              {sending ? "Thinking..." : "Send"}
+            </button>
+          </form>
         </div>
       </div>
     </div>

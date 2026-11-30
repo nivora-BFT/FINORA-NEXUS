@@ -1,7 +1,21 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import type { AiStatusResponse } from "@finora/shared";
+import { fetchAiStatus } from "../lib/api";
+
 export function AIWealthAgent() {
+  const [status, setStatus] = useState<AiStatusResponse | null>(null);
+
+  useEffect(() => {
+    void fetchAiStatus()
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }, []);
+
+  const connected = Boolean(status?.connected);
+
   return (
     <div className="glass-card-dark p-6 animate-fade-in relative overflow-hidden">
-      {/* Decorative gradient orb */}
       <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-gradient-to-br from-finora-blue/30 to-finora-violet/30 blur-2xl" />
       <div className="absolute -bottom-8 -left-8 w-24 h-24 rounded-full bg-gradient-to-br from-finora-emerald/20 to-finora-turquoise/20 blur-2xl" />
 
@@ -13,39 +27,31 @@ export function AIWealthAgent() {
           <div>
             <h3 className="text-sm font-bold text-white">AI Wealth Agent</h3>
             <div className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-[10px] text-gray-400">Not connected — Phase 2</span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  connected ? "bg-finora-emerald" : "bg-amber-400"
+                }`}
+              />
+              <span className="text-[10px] text-gray-300">
+                {connected
+                  ? `Connected · ${status?.provider} (${status?.model})`
+                  : status?.reason || "Offline / Unavailable"}
+              </span>
             </div>
           </div>
         </div>
 
         <p className="text-xs text-gray-300 leading-relaxed mb-4">
-          Your personal AI wealth advisor will analyze your portfolio,
-          suggest optimal allocations, and help plan your financial future.
-          Powered by local AI — completely private, ₹0 cost.
+          Grounded exclusively on your PostgreSQL portfolio, goals, and
+          deterministic quant metrics via local Ollama — ₹0 cost, 100% private.
         </p>
 
-        <div className="space-y-2 mb-4">
-          {[
-            "Portfolio analysis & insights",
-            "Risk-adjusted recommendations",
-            "Tax-loss harvesting suggestions",
-            "Goal-based investment planning",
-          ].map((feature) => (
-            <div key={feature} className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-full bg-finora-emerald/20 flex items-center justify-center">
-                <svg className="w-2.5 h-2.5 text-finora-emerald" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <span className="text-[11px] text-gray-400">{feature}</span>
-            </div>
-          ))}
-        </div>
-
-        <button className="w-full btn-primary text-xs py-2.5 opacity-60 cursor-not-allowed" disabled>
-          Coming in Phase 2
-        </button>
+        <Link
+          to="/ai-agent"
+          className="inline-block w-full text-center btn-primary text-xs py-2.5"
+        >
+          Open AI Wealth Agent
+        </Link>
       </div>
     </div>
   );

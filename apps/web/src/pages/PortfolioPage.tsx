@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  AmfiSchemeItem,
   DataFreshnessStatus,
   MarketDataOverview,
   PortfolioSummary,
 } from "@finora/shared";
 import {
+  addPersonalAmfiInstrument,
+  fetchInstrumentHistory,
   fetchMarketDataStatus,
   fetchPortfolioSummary,
   formatInrCompact,
   formatInrExact,
+  searchAmfiSchemes,
   triggerAmfiIngestion,
 } from "../lib/api";
 import { StatCard } from "../components/StatCard";
@@ -33,6 +37,13 @@ export function PortfolioPage() {
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [amfiQuery, setAmfiQuery] = useState("");
+  const [amfiResults, setAmfiResults] = useState<AmfiSchemeItem[]>([]);
+  const [searchingAmfi, setSearchingAmfi] = useState(false);
+  const [selectedHistory, setSelectedHistory] = useState<{
+    symbol: string;
+    rows: { id: string; priceDate: string; price: number; priceType: string; providerCode: string }[];
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +79,33 @@ export function PortfolioPage() {
       setSyncMessage(err instanceof Error ? err.message : "AMFI sync failed");
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleAmfiSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!amfiQuery.trim()) return;
+    setSearchingAmfi(true);
+    try {
+      setAmfiResults(await searchAmfiSchemes(amfiQuery.trim()));
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : "Scheme search failed");
+    } finally {
+      setSearchingAmfi(false);
+    }
+  };
+
+  const handleAddScheme = async (schemeCode: string) => {
+    try {
+      const added = await addPersonalAmfiInstrument(schemeCode);
+      setSyncMessage(
+        `Added ${added.symbol} (${added.name}) with AMFI NAV ₹${added.lastNav} (${added.lastNavDate}).`,
+      );
+      await load();
+      const hist = await fetchInstrumentHistory(added.id);
+      setSelectedHistory({ symbol: added.symbol, rows: hist });
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : "Failed to add AMFI scheme");
     }
   };
 
@@ -277,6 +315,69 @@ export function PortfolioPage() {
                   No AMFI ingestion run recorded yet.
                 </p>
               )}
+
+              {/* AMFI Scheme Search (Personal/Local Use) */}
+              <div className="pt-3 border-t border-gray-200/80 space-y-2.5">
+                <p className="text-xs font-bold text-gray-900">
+                  AMFI Scheme Search (Personal/Local Use)
+                </p>
+                <form onSubmit={(e) => void handleAmfiSearch(e)} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={amfiQuery}
+                    onChange={(e) => setAmfiQuery(e.target.value)}
+                    placeholder="Search scheme name or code..."
+                    className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={searchingAmfi}
+                    className="btn-secondary text-[11px] px-3 py-1.5"
+                  >
+                    {searchingAmfi ? "..." : "Search"}
+                  </button>
+                </form>
+
+                {amfiResults.length > 0 && (
+                  <div className="max-h-44 overflow-y-auto space-y-1.5">
+                    {amfiResults.map((s) => (
+                      <div
+                        key={s.schemeCode}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900 truncate">
+                            {s.schemeName}
+                          </p>
+                          <p className="text-[10px] text-gray-500">
+                            Code: {s.schemeCode} · NAV ₹{s.lastNav} ({s.lastNavDate})
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleAddScheme(s.schemeCode)}
+                          className="text-[10px] font-semibold text-finora-blue hover:underline flex-shrink-0"
+                        >
+                          + Track
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {selectedHistory && (
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 text-[11px]">
+                    <p className="font-bold text-emerald-950">
+                      NAV History: {selectedHistory.symbol} ({selectedHistory.rows.length} obs)
+                    </p>
+                    {selectedHistory.rows.slice(0, 3).map((r) => (
+                      <p key={r.id} className="text-emerald-800">
+                        {r.priceDate}: ₹{r.price} ({r.priceType})
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

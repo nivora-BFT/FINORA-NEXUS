@@ -328,3 +328,55 @@ export const portfolioValuationSnapshots = pgTable(
     uniqueIndex("snapshots_portfolio_date_uidx").on(table.portfolioId, table.snapshotDate),
   ],
 );
+
+// ── Phase 2D: AMFI Scheme Catalog & Local AI Conversations ──
+
+// 15. AMFI Scheme Catalog (for personal/local scheme search & explicit mapping)
+export const amfiSchemes = pgTable(
+  "amfi_schemes",
+  {
+    schemeCode: varchar("scheme_code", { length: 20 }).primaryKey(),
+    schemeName: text("scheme_name").notNull(),
+    isinGrowth: varchar("isin_growth", { length: 24 }),
+    lastNav: numeric("last_nav", { precision: 18, scale: 4 }).notNull(),
+    lastNavDate: date("last_nav_date").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("amfi_schemes_name_idx").on(table.schemeName)],
+);
+
+// 16. AI Conversations
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    investorId: uuid("investor_id")
+      .notNull()
+      .references(() => investors.id, { onDelete: "restrict" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("ai_conv_portfolio_idx").on(table.portfolioId)],
+);
+
+// 17. AI Messages
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    role: varchar("role", { length: 16 }).notNull(), // user | assistant
+    content: text("content").notNull(),
+    provider: varchar("provider", { length: 32 }),
+    model: varchar("model", { length: 64 }),
+    dataSources: jsonb("data_sources"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("ai_msg_conv_created_idx").on(table.conversationId, table.createdAt)],
+);

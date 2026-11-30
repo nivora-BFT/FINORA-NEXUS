@@ -1,29 +1,58 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
-import { Dashboard } from "./pages/Dashboard";
-import { PortfolioPage } from "./pages/PortfolioPage";
-import { PaperTradingPage } from "./pages/PaperTradingPage";
-import { GoalsPage } from "./pages/GoalsPage";
-import { RiskAnalysisPage } from "./pages/RiskAnalysisPage";
-import { TransactionsPage } from "./pages/TransactionsPage";
-import { ActivityPage } from "./pages/ActivityPage";
-import { AIAgentPage } from "./pages/AIAgentPage";
+
+const Dashboard = lazy(() =>
+  import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const PortfolioPage = lazy(() =>
+  import("./pages/PortfolioPage").then((m) => ({ default: m.PortfolioPage })),
+);
+const PaperTradingPage = lazy(() =>
+  import("./pages/PaperTradingPage").then((m) => ({ default: m.PaperTradingPage })),
+);
+const GoalsPage = lazy(() =>
+  import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage })),
+);
+const RiskAnalysisPage = lazy(() =>
+  import("./pages/RiskAnalysisPage").then((m) => ({ default: m.RiskAnalysisPage })),
+);
+const TransactionsPage = lazy(() =>
+  import("./pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage })),
+);
+const ActivityPage = lazy(() =>
+  import("./pages/ActivityPage").then((m) => ({ default: m.ActivityPage })),
+);
+const AIAgentPage = lazy(() =>
+  import("./pages/AIAgentPage").then((m) => ({ default: m.AIAgentPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true">
+      <div className="h-16 rounded-2xl bg-gray-200/70" />
+      <div className="h-64 rounded-2xl bg-gray-200/70" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <Layout>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/portfolio" element={<PortfolioPage />} />
-          <Route path="/paper-trading" element={<PaperTradingPage />} />
-          <Route path="/goals" element={<GoalsPage />} />
-          <Route path="/risk" element={<RiskAnalysisPage />} />
-          <Route path="/transactions" element={<TransactionsPage />} />
-          <Route path="/activity" element={<ActivityPage />} />
-          <Route path="/ai-agent" element={<AIAgentPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/portfolio" element={<PortfolioPage />} />
+            <Route path="/paper-trading" element={<PaperTradingPage />} />
+            <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/risk" element={<RiskAnalysisPage />} />
+            <Route path="/transactions" element={<TransactionsPage />} />
+            <Route path="/activity" element={<ActivityPage />} />
+            <Route path="/ai-agent" element={<AIAgentPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </Layout>
     </BrowserRouter>
   );

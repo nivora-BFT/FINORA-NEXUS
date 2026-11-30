@@ -1,4 +1,8 @@
 import type {
+  AiChatResponse,
+  AiConversationItem,
+  AiStatusResponse,
+  AmfiSchemeItem,
   ApiResponse,
   FinancialGoal,
   Instrument,
@@ -73,6 +77,64 @@ export function triggerAmfiIngestion(): Promise<{
 
 export function fetchPortfolioPerformance(): Promise<PortfolioPerformanceResponse> {
   return requestApi<PortfolioPerformanceResponse>("/api/portfolio/performance");
+}
+
+export function searchAmfiSchemes(q: string): Promise<AmfiSchemeItem[]> {
+  return requestApi<AmfiSchemeItem[]>(
+    `/api/market-data/amfi/search?q=${encodeURIComponent(q)}`,
+  );
+}
+
+export function addPersonalAmfiInstrument(amfiSchemeCode: string): Promise<{
+  id: string;
+  symbol: string;
+  name: string;
+  amfiSchemeCode: string;
+  lastNav: number;
+  lastNavDate: string;
+}> {
+  return requestApi("/api/market-data/instruments/amfi", {
+    method: "POST",
+    body: JSON.stringify({ amfiSchemeCode }),
+  });
+}
+
+export function fetchInstrumentHistory(instrumentId: string): Promise<
+  {
+    id: string;
+    priceDate: string;
+    price: number;
+    priceType: string;
+    providerCode: string;
+  }[]
+> {
+  return requestApi(`/api/market-data/history/${instrumentId}`);
+}
+
+export function fetchAiStatus(): Promise<AiStatusResponse> {
+  return requestApi<AiStatusResponse>("/api/ai/status");
+}
+
+export function fetchAiConversations(): Promise<AiConversationItem[]> {
+  return requestApi<AiConversationItem[]>("/api/ai/conversations");
+}
+
+export function sendAiChat(payload: {
+  portfolioId?: string;
+  conversationId?: string;
+  message: string;
+  persistHistory?: boolean;
+}): Promise<AiChatResponse> {
+  return requestApi<AiChatResponse>("/api/ai/chat", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAiConversation(conversationId: string): Promise<{ deleted: boolean }> {
+  return requestApi(`/api/ai/conversations/${conversationId}`, {
+    method: "DELETE",
+  });
 }
 
 export function placePaperOrder(payload: {

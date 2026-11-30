@@ -199,6 +199,54 @@ export interface PortfolioPerformanceResponse {
   };
 }
 
+export interface AmfiSchemeItem {
+  schemeCode: string;
+  schemeName: string;
+  isinGrowth: string | null;
+  lastNav: number;
+  lastNavDate: string;
+}
+
+export interface AiStatusResponse {
+  connected: boolean;
+  provider: string;
+  model: string;
+  availableModels: string[];
+  reason: string | null;
+}
+
+export interface AiDataSources {
+  portfolioBasis: string;
+  freshnessSummary: string;
+  unavailableMetrics: string[];
+  generatedAt: string;
+}
+
+export interface AiChatResponse {
+  connected: boolean;
+  conversationId: string | null;
+  reply: string;
+  provider: string;
+  model: string;
+  sources: AiDataSources;
+}
+
+export interface AiConversationItem {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: {
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    provider: string | null;
+    model: string | null;
+    dataSources: AiDataSources | null;
+    createdAt: string;
+  }[];
+}
+
 /** Portfolio summary */
 export interface PortfolioSummary {
   portfolioId: string;

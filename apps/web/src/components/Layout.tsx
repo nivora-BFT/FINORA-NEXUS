@@ -10,7 +10,7 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
   "/risk": { title: "Risk Analysis", subtitle: "Concentration & Exposure" },
   "/transactions": { title: "Transactions", subtitle: "Immutable Fill Ledger" },
   "/activity": { title: "Activity", subtitle: "Portfolio Audit Log" },
-  "/ai-agent": { title: "AI Wealth Agent", subtitle: "Not Connected" },
+  "/ai-agent": { title: "AI Wealth Agent", subtitle: "Local Ollama Assistant" },
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {

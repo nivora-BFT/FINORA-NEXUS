@@ -1,17 +1,20 @@
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { desc, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
 import type {
+  AmfiSchemeItem,
   AssetClass,
   InstrumentMarketStatus,
   MarketDataOverview,
 } from "@finora/shared";
 import { db } from "../db/index.js";
 import {
+  amfiSchemes,
   dataQualityEvents,
   ingestionJobs,
   instrumentPriceHistory,
   instruments,
   marketDataProviders,
 } from "../db/schema.js";
+import { AppError } from "../services/portfolioService.js";
 import { AmfiNavAdapter, parseAmfiNavText } from "./amfiAdapter.js";
 import { evaluateFreshness } from "./freshness.js";
 import type {
@@ -92,6 +95,38 @@ export async function ingestParsedFeed(
     let insertedCount = 0;
     let duplicateCount = 0;
     let unmatchedCount = 0;
+
+    // Populate local AMFI scheme catalog for personal/local search & explicit mapping
+    if (adapter.providerCode === "AMFI" && parsed.observations.length > 0) {
+      const dedupByCode = new Map<string, (typeof parsed.observations)[number]>();
+      for (const obs of parsed.observations) {
+        dedupByCode.set(obs.externalId, obs);
+      }
+      const catalogRows = Array.from(dedupByCode.values()).map((obs) => ({
+        schemeCode: obs.externalId,
+        schemeName: obs.schemeName,
+        isinGrowth: null as string | null,
+        lastNav: obs.price.toFixed(4),
+        lastNavDate: obs.priceDate,
+        updatedAt: new Date(),
+      }));
+
+      for (let i = 0; i < catalogRows.length; i += 500) {
+        const chunk = catalogRows.slice(i, i + 500);
+        await db
+          .insert(amfiSchemes)
+          .values(chunk)
+          .onConflictDoUpdate({
+            target: amfiSchemes.schemeCode,
+            set: {
+              schemeName: sql`excluded.scheme_name`,
+              lastNav: sql`excluded.last_nav`,
+              lastNavDate: sql`excluded.last_nav_date`,
+              updatedAt: sql`excluded.updated_at`,
+            },
+          });
+      }
+    }
 
     // Log up to 25 invalid row samples as data-quality events (avoid flooding DB on 10k+ rows)
     const invalidSample = parsed.invalidRows.slice(0, 25);
@@ -347,4 +382,154 @@ export async function getInstrumentPriceHistory(instrumentId: string) {
     sourceReference: obs.sourceReference,
     receivedTimestamp: obs.receivedTimestamp.toISOString(),
   }));
+}
+
+export async function searchAmfiSchemes(query: string): Promise<AmfiSchemeItem[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const rows = await db
+    .select()
+    .from(amfiSchemes)
+    .where(
+      or(
+        eq(amfiSchemes.schemeCode, q),
+        ilike(amfiSchemes.schemeName, `%${q}%`),
+      ),
+    )
+    .limit(20);
+
+  return rows.map((r) => ({
+    schemeCode: r.schemeCode,
+    schemeName: r.schemeName,
+    isinGrowth: r.isinGrowth,
+    lastNav: Number(r.lastNav),
+    lastNavDate: r.lastNavDate,
+  }));
+}
+
+export async function mapInstrumentToAmfiScheme(
+  instrumentId: string,
+  amfiSchemeCode: string,
+) {
+  const [scheme] = await db
+    .select()
+    .from(amfiSchemes)
+    .where(eq(amfiSchemes.schemeCode, amfiSchemeCode))
+    .limit(1);
+
+  if (!scheme) {
+    throw new AppError(
+      `AMFI scheme code "${amfiSchemeCode}" not found in local catalog. Run AMFI NAV sync first.`,
+      404,
+    );
+  }
+
+  const [inst] = await db
+    .select()
+    .from(instruments)
+    .where(eq(instruments.id, instrumentId))
+    .limit(1);
+
+  if (!inst) {
+    throw new AppError("Instrument not found", 404);
+  }
+
+  const provider = await ensureProviderRegistered(new AmfiNavAdapter());
+
+  await db
+    .update(instruments)
+    .set({ amfiSchemeCode: scheme.schemeCode, updatedAt: new Date() })
+    .where(eq(instruments.id, instrumentId));
+
+  await db
+    .insert(instrumentPriceHistory)
+    .values({
+      instrumentId: inst.id,
+      providerId: provider.id,
+      priceDate: scheme.lastNavDate,
+      price: scheme.lastNav,
+      currency: "INR",
+      priceType: "DAILY_NAV",
+      dataStatus: "verified",
+      sourceReference: `https://www.amfiindia.com/spages/NAVAll.txt#${scheme.schemeCode}`,
+      sourceTimestamp: new Date(`${scheme.lastNavDate}T15:30:00+05:30`),
+    })
+    .onConflictDoNothing();
+
+  return {
+    instrumentId: inst.id,
+    symbol: inst.symbol,
+    amfiSchemeCode: scheme.schemeCode,
+    schemeName: scheme.schemeName,
+    lastNav: Number(scheme.lastNav),
+    lastNavDate: scheme.lastNavDate,
+  };
+}
+
+export async function addPersonalAmfiInstrument(amfiSchemeCode: string) {
+  const [scheme] = await db
+    .select()
+    .from(amfiSchemes)
+    .where(eq(amfiSchemes.schemeCode, amfiSchemeCode))
+    .limit(1);
+
+  if (!scheme) {
+    throw new AppError(
+      `AMFI scheme code "${amfiSchemeCode}" not found in local catalog. Run AMFI NAV sync first.`,
+      404,
+    );
+  }
+
+  const symbol = `AMFI_${scheme.schemeCode}`;
+  const [existing] = await db
+    .select()
+    .from(instruments)
+    .where(eq(instruments.symbol, symbol))
+    .limit(1);
+
+  const provider = await ensureProviderRegistered(new AmfiNavAdapter());
+
+  const inst =
+    existing ??
+    (
+      await db
+        .insert(instruments)
+        .values({
+          symbol,
+          name: scheme.schemeName.slice(0, 180),
+          assetClass: "mutual_fund",
+          exchange: "AMFI",
+          currency: "INR",
+          referencePrice: scheme.lastNav,
+          priceSource: "AMFI",
+          amfiSchemeCode: scheme.schemeCode,
+          isActive: true,
+        })
+        .returning()
+    )[0];
+
+  await db
+    .insert(instrumentPriceHistory)
+    .values({
+      instrumentId: inst.id,
+      providerId: provider.id,
+      priceDate: scheme.lastNavDate,
+      price: scheme.lastNav,
+      currency: "INR",
+      priceType: "DAILY_NAV",
+      dataStatus: "verified",
+      sourceReference: `https://www.amfiindia.com/spages/NAVAll.txt#${scheme.schemeCode}`,
+      sourceTimestamp: new Date(`${scheme.lastNavDate}T15:30:00+05:30`),
+    })
+    .onConflictDoNothing();
+
+  return {
+    id: inst.id,
+    symbol: inst.symbol,
+    name: inst.name,
+    amfiSchemeCode: inst.amfiSchemeCode,
+    lastNav: Number(scheme.lastNav),
+    lastNavDate: scheme.lastNavDate,
+  };
 }
