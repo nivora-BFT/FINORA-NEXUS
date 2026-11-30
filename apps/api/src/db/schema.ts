@@ -380,3 +380,54 @@ export const aiMessages = pgTable(
   },
   (table) => [index("ai_msg_conv_created_idx").on(table.conversationId, table.createdAt)],
 );
+
+// ── Phase 3: Investor Intelligence & Onboarding ──
+
+// 18. Investor Profiles (extended financial profile, tolerance, capacity & consents)
+export const investorProfiles = pgTable(
+  "investor_profiles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    investorId: uuid("investor_id")
+      .notNull()
+      .references(() => investors.id, { onDelete: "restrict" }),
+    residencyCountry: varchar("residency_country", { length: 64 }).notNull().default("India"),
+    currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    monthlyIncomeInr: numeric("monthly_income_inr", { precision: 18, scale: 2 }),
+    monthlyExpensesInr: numeric("monthly_expenses_inr", { precision: 18, scale: 2 }),
+    monthlySavingsInr: numeric("monthly_savings_inr", { precision: 18, scale: 2 }),
+    totalAssetsInr: numeric("total_assets_inr", { precision: 18, scale: 2 }),
+    totalLiabilitiesInr: numeric("total_liabilities_inr", { precision: 18, scale: 2 }),
+    dependantsCount: numeric("dependants_count", { precision: 4, scale: 0 }),
+    experienceLevel: varchar("experience_level", { length: 24 }),
+    horizonYears: numeric("horizon_years", { precision: 4, scale: 0 }),
+    emergencyMonthsRequired: numeric("emergency_months_required", { precision: 4, scale: 0 }),
+    riskToleranceScore: numeric("risk_tolerance_score", { precision: 5, scale: 0 }),
+    excludedAssetClasses: jsonb("excluded_asset_classes").$type<string[]>().notNull().default([]),
+    preferredAssetClasses: jsonb("preferred_asset_classes").$type<string[]>().notNull().default([]),
+    notes: text("notes"),
+    consentDataProcessing: boolean("consent_data_processing").notNull().default(false),
+    consentDisclaimerAck: boolean("consent_disclaimer_ack").notNull().default(false),
+    consentTimestamp: timestamp("consent_timestamp", { withTimezone: true }),
+    onboardingStep: numeric("onboarding_step", { precision: 2, scale: 0 }).notNull().default("1"),
+    onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("investor_profiles_investor_uidx").on(table.investorId)],
+);
+
+// 19. Investor Profile Audit Log
+export const investorProfileAudits = pgTable(
+  "investor_profile_audits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    investorId: uuid("investor_id")
+      .notNull()
+      .references(() => investors.id, { onDelete: "restrict" }),
+    changeSummary: text("change_summary").notNull(),
+    changedFields: jsonb("changed_fields").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("profile_audits_investor_created_idx").on(table.investorId, table.createdAt)],
+);

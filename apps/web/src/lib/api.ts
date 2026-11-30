@@ -6,6 +6,8 @@ import type {
   ApiResponse,
   FinancialGoal,
   Instrument,
+  InvestorProfileAuditItem,
+  InvestorProfileDto,
   MarketDataOverview,
   OrderSide,
   OrderType,
@@ -135,6 +137,23 @@ export function deleteAiConversation(conversationId: string): Promise<{ deleted:
   return requestApi(`/api/ai/conversations/${conversationId}`, {
     method: "DELETE",
   });
+}
+
+export function fetchInvestorProfile(): Promise<InvestorProfileDto> {
+  return requestApi<InvestorProfileDto>("/api/investor/profile");
+}
+
+export function updateInvestorProfile(
+  payload: Record<string, unknown>,
+): Promise<InvestorProfileDto> {
+  return requestApi<InvestorProfileDto>("/api/investor/profile", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchInvestorProfileAudits(): Promise<InvestorProfileAuditItem[]> {
+  return requestApi<InvestorProfileAuditItem[]>("/api/investor/profile/audits");
 }
 
 export function placePaperOrder(payload: {

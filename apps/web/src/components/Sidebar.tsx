@@ -20,7 +20,10 @@ const NAV_SECTIONS = [
   },
   {
     label: "AI & TOOLS",
-    items: [{ to: "/ai-agent", icon: "🤖", label: "AI Wealth Agent" }],
+    items: [
+      { to: "/ai-agent", icon: "🤖", label: "AI Wealth Agent" },
+      { to: "/onboarding", icon: "🧭", label: "Investor Profile" },
+    ],
   },
 ];
 

@@ -247,6 +247,44 @@ export interface AiConversationItem {
   }[];
 }
 
+export interface InvestorProfileDto {
+  investorId: string;
+  email: string;
+  fullName: string;
+  residencyCountry: string;
+  currency: string;
+  monthlyIncomeInr: number | null;
+  monthlyExpensesInr: number | null;
+  monthlySavingsInr: number | null;
+  totalAssetsInr: number | null;
+  totalLiabilitiesInr: number | null;
+  dependantsCount: number | null;
+  experienceLevel: "beginner" | "intermediate" | "experienced" | null;
+  horizonYears: number | null;
+  emergencyMonthsRequired: number | null;
+  riskToleranceScore: number | null;
+  riskToleranceBand: "conservative" | "moderate" | "aggressive" | null;
+  riskCapacityScore: number | null;
+  riskCapacityBand: "low" | "moderate" | "high" | "insufficient_data";
+  riskCapacityFactors: string[];
+  excludedAssetClasses: string[];
+  preferredAssetClasses: string[];
+  notes: string | null;
+  consentDataProcessing: boolean;
+  consentDisclaimerAck: boolean;
+  consentTimestamp: string | null;
+  onboardingStep: number;
+  onboardingCompleted: boolean;
+  updatedAt: string;
+}
+
+export interface InvestorProfileAuditItem {
+  id: string;
+  changeSummary: string;
+  changedFields: string[];
+  createdAt: string;
+}
+
 /** Portfolio summary */
 export interface PortfolioSummary {
   portfolioId: string;
