@@ -84,10 +84,11 @@ export default function ThreeRobotCanvas({
     camera.position.set(0, 1.38, 4.15);
     camera.lookAt(0, 1.12, 0);
 
-    // Studio 3-point + cyan rim lighting
-    scene.add(new THREE.AmbientLight(0xdceeff, 1.35));
+    // Studio 3-point + hemisphere + cyan rim lighting for realistic ceramic reflections
+    scene.add(new THREE.HemisphereLight(0x8deeff, 0x06112f, 0.85));
+    scene.add(new THREE.AmbientLight(0xdceeff, 0.95));
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.75);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
     keyLight.position.set(2.4, 4.4, 3.6);
     scene.add(keyLight);
 

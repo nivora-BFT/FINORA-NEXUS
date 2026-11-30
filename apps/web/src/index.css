@@ -358,8 +358,26 @@ html.dark .bg-gray-50\/80,
 html.dark .bg-gray-100 { background-color: var(--bg-surface-subtle); }
 html.dark .bg-gray-200 { background-color: rgba(113, 131, 168, 0.24); }
 html.dark .bg-amber-50 { background-color: rgba(245, 185, 40, 0.14); }
+html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14); }
+html.dark .bg-blue-50 { background-color: rgba(8, 123, 238, 0.16); }
+html.dark .bg-red-50 { background-color: rgba(244, 63, 94, 0.14); }
 html.dark .text-amber-700 { color: #FFD86B; }
 html.dark .border-amber-200 { border-color: rgba(245, 185, 40, 0.35); }
+html.dark .border-blue-200 { border-color: rgba(0, 201, 245, 0.32); }
+html.dark table thead th {
+  color: #8FA6CF;
+  border-color: var(--border-subtle);
+}
+html.dark table tbody tr {
+  border-color: var(--border-subtle);
+  transition: background-color 0.15s ease;
+}
+html.dark table tbody tr:hover {
+  background-color: rgba(0, 201, 245, 0.06);
+}
+html.light table tbody tr:hover {
+  background-color: rgba(8, 123, 238, 0.04);
+}
 html.dark .border-gray-100,
 html.dark .border-gray-200,
 html.dark .border-gray-200\/70,

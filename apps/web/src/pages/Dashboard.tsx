@@ -82,6 +82,17 @@ export function Dashboard() {
     void loadData();
   }, [loadData]);
 
+  // Celebrate genuinely achieved goals when Mode B is active (never fabricated)
+  useEffect(() => {
+    if (!isModeB || !portfolio) return;
+    const hasAchievedGoal = portfolio.goals.some(
+      (g) => g.targetAmount > 0 && g.currentAmount >= g.targetAmount,
+    );
+    if (hasAchievedGoal) {
+      triggerGesture("CELEBRATING", 2400);
+    }
+  }, [isModeB, portfolio, triggerGesture]);
+
   if (loading) {
     return (
       <div className="space-y-6 animate-fade-in" aria-busy="true">

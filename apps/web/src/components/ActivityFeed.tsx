@@ -28,9 +28,16 @@ export function ActivityFeed({ activities }: { activities: PortfolioActivity[] }
           {activities.slice(0, 6).map((item) => (
             <div
               key={item.id}
-              className="flex items-start gap-3 py-3 border-b border-gray-100 last:border-0"
+              className="flex items-start gap-3 py-3 border-b last:border-0"
+              style={{ borderColor: "var(--border-subtle)" }}
             >
-              <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0 text-sm">
+              <div
+                className="w-8 h-8 rounded-xl border flex items-center justify-center flex-shrink-0 text-sm"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
                 {ACTIVITY_ICONS[item.activityType] || "📋"}
               </div>
               <div className="flex-1 min-w-0">
