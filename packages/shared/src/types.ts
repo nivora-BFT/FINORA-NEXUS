@@ -285,6 +285,17 @@ export interface InvestorProfileAuditItem {
   createdAt: string;
 }
 
+export interface StrategyProposalDto {
+  id: string;
+  portfolioId: string;
+  modelType: string;
+  title: string;
+  weights: { assetClass: string; weightPct: number }[];
+  assumptions: string[];
+  status: "PROPOSED" | "APPROVED";
+  createdAt: string;
+}
+
 /** Portfolio summary */
 export interface PortfolioSummary {
   portfolioId: string;

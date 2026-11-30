@@ -14,6 +14,9 @@ const PaperTradingPage = lazy(() =>
 const GoalsPage = lazy(() =>
   import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage })),
 );
+const StrategyPage = lazy(() =>
+  import("./pages/StrategyPage").then((m) => ({ default: m.StrategyPage })),
+);
 const RiskAnalysisPage = lazy(() =>
   import("./pages/RiskAnalysisPage").then((m) => ({ default: m.RiskAnalysisPage })),
 );
@@ -49,6 +52,7 @@ export default function App() {
             <Route path="/portfolio" element={<PortfolioPage />} />
             <Route path="/paper-trading" element={<PaperTradingPage />} />
             <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/strategy" element={<StrategyPage />} />
             <Route path="/risk" element={<RiskAnalysisPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/activity" element={<ActivityPage />} />

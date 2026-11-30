@@ -431,3 +431,25 @@ export const investorProfileAudits = pgTable(
   },
   (table) => [index("profile_audits_investor_created_idx").on(table.investorId, table.createdAt)],
 );
+
+// ── Phase 4: Portfolio Strategy Proposals ──
+
+export const strategyProposals = pgTable(
+  "strategy_proposals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "restrict" }),
+    modelType: varchar("model_type", { length: 32 }).notNull(),
+    title: varchar("title", { length: 140 }).notNull(),
+    weights: jsonb("weights")
+      .$type<{ assetClass: string; weightPct: number }[]>()
+      .notNull(),
+    assumptions: jsonb("assumptions").$type<string[]>().notNull().default([]),
+    status: varchar("status", { length: 24 }).notNull().default("PROPOSED"), // PROPOSED | APPROVED
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("strategy_proposals_portfolio_idx").on(table.portfolioId)],
+);

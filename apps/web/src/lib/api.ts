@@ -16,6 +16,7 @@ import type {
   PortfolioActivity,
   PortfolioPerformanceResponse,
   PortfolioSummary,
+  StrategyProposalDto,
 } from "@finora/shared";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -154,6 +155,56 @@ export function updateInvestorProfile(
 
 export function fetchInvestorProfileAudits(): Promise<InvestorProfileAuditItem[]> {
   return requestApi<InvestorProfileAuditItem[]>("/api/investor/profile/audits");
+}
+
+export function runGoalPlan(payload: {
+  currentAmountInr: number;
+  targetAmountInr: number;
+  monthlyContributionInr: number;
+  years: number;
+  annualInflationRate: number;
+}): Promise<{
+  inflationAdjustedTargetInr: number;
+  yearsRemaining: number;
+  requiredMonthlySipBaseInr: number;
+  scenarios: {
+    label: string;
+    annualReturnPct: number;
+    projectedValueInr: number;
+    shortfallInr: number;
+    surplusInr: number;
+    onTrack: boolean;
+  }[];
+  assumptions: string[];
+}> {
+  return requestApi("/api/strategy/goal-plan", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchStrategyArchitect(): Promise<{
+  excludedAssetClasses: string[];
+  models: {
+    modelType: "strategic" | "min_variance" | "risk_parity";
+    title: string;
+    description: string;
+    weights: { assetClass: string; weightPct: number }[];
+    assumptions: string[];
+  }[];
+  proposals: StrategyProposalDto[];
+}> {
+  return requestApi("/api/strategy/architect");
+}
+
+export function saveStrategyProposal(payload: {
+  modelType: "strategic" | "min_variance" | "risk_parity";
+  approve: boolean;
+}): Promise<StrategyProposalDto> {
+  return requestApi<StrategyProposalDto>("/api/strategy/proposals", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export function placePaperOrder(payload: {

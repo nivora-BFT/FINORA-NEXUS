@@ -13,3 +13,13 @@ export { allocationDrift, computeAllocation } from "./allocation.js";
 export type { AllocationWeight } from "./allocation.js";
 export { computeRiskCapacity } from "./riskCapacity.js";
 export type { RiskCapacityInput, RiskCapacityResult } from "./riskCapacity.js";
+export {
+  inflationAdjustedTarget,
+  computeGoalPlan,
+  buildPortfolioArchitectModels,
+} from "./strategy.js";
+export type {
+  GoalScenarioResult,
+  GoalPlanResult,
+  StrategyAllocationModel,
+} from "./strategy.js";

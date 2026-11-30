@@ -7,6 +7,7 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
   "/portfolio": { title: "Portfolio", subtitle: "Holdings, Cash & Allocation" },
   "/paper-trading": { title: "Paper Trading", subtitle: "Simulated Execution Only" },
   "/goals": { title: "Financial Goals", subtitle: "Goal Tracking & Updates" },
+  "/strategy": { title: "Strategy Architect", subtitle: "Deterministic Planning & Allocation" },
   "/risk": { title: "Risk Analysis", subtitle: "Concentration & Exposure" },
   "/transactions": { title: "Transactions", subtitle: "Immutable Fill Ledger" },
   "/activity": { title: "Activity", subtitle: "Portfolio Audit Log" },

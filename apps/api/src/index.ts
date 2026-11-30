@@ -9,6 +9,7 @@ import { orderRoutes } from "./routes/orders.js";
 import { marketDataRoutes } from "./routes/marketData.js";
 import { aiRoutes } from "./routes/ai.js";
 import { investorProfileRoutes } from "./routes/investorProfile.js";
+import { strategyRoutes } from "./routes/strategy.js";
 import { AppError } from "./services/portfolioService.js";
 
 export async function buildApp(options: { logger?: boolean } = {}) {
@@ -46,6 +47,7 @@ export async function buildApp(options: { logger?: boolean } = {}) {
   await app.register(marketDataRoutes);
   await app.register(aiRoutes);
   await app.register(investorProfileRoutes);
+  await app.register(strategyRoutes);
 
   return app;
 }

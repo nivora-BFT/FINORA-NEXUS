@@ -13,6 +13,7 @@ const NAV_SECTIONS = [
     label: "WEALTH & LEDGER",
     items: [
       { to: "/goals", icon: "🎯", label: "Financial Goals" },
+      { to: "/strategy", icon: "🧩", label: "Strategy Architect" },
       { to: "/risk", icon: "🛡️", label: "Risk Analysis" },
       { to: "/transactions", icon: "📒", label: "Transactions" },
       { to: "/activity", icon: "📋", label: "Activity" },
