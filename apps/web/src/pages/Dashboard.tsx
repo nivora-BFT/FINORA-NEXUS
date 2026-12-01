@@ -147,8 +147,81 @@ export function Dashboard() {
 
   const pnlPositive = portfolio.totalPnl >= 0;
   const breachesCount = riskReport?.breaches.length ?? 0;
-  const showDockedAssistant = isModeB && viewportWidth >= 1280;
+  const isDesktop = viewportWidth >= 1280;
+  const showDockedAssistant = isModeB && isDesktop;
   const { clip, mood } = mapStateTo3DClip(robotState);
+
+  const freshCount = marketItems.filter((m) => {
+    const f = String(m.freshness).toUpperCase();
+    return f === "FRESH" || f === "LIVE";
+  }).length;
+  const latestActivity = activities[0] ?? null;
+
+  const companionStageCard = (
+    <div
+      className="nexus-stage p-4 sm:p-5 flex flex-col items-center overflow-hidden"
+      data-robot-mode={isModeB ? "active-3d" : "stage-ready"}
+      data-robot-state={robotState}
+    >
+      <div className="w-full flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="h-2 w-2 rounded-full bg-[#00C9F5] animate-pulse flex-shrink-0" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8DEEFF] truncate">
+            Finora AI Companion · {robotState === "PEEKING" ? "IDLE" : robotState}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {hologramMode && (
+            <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-[#00C9F5]/20 text-[#8DEEFF] border border-[#00C9F5]/40">
+              Holo
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => (isModeB ? returnToPeeking("repeek") : activateFullBody())}
+            className="rounded-full px-2.5 py-1 text-[10px] font-semibold border transition-colors bg-[#087BEE]/20 text-[#8DEEFF] border-[#00C9F5]/35 hover:bg-[#087BEE] hover:text-white"
+          >
+            {isModeB ? "Close Chat" : "Open AI Chat"}
+          </button>
+        </div>
+      </div>
+
+      <div className="w-full h-64 sm:h-72 xl:h-80">
+        {webglFallback ? (
+          <div className="w-full h-full flex flex-col items-center justify-center">
+            <img
+              src="/assets/robot/finora-v2/turnaround/front.png"
+              alt="Finora AI Robot"
+              className="h-48 w-auto object-contain finora-robot-bob"
+            />
+          </div>
+        ) : (
+          <Suspense
+            fallback={
+              <div className="w-full h-full flex items-center justify-center text-xs text-[#8DEEFF]">
+                Initializing Finora Stage...
+              </div>
+            }
+          >
+            <ThreeRobotCanvas
+              clip={clip}
+              faceMood={mood}
+              hologramMode={hologramMode}
+              turntable={turntable}
+              onWebGLUnavailable={() => setWebglFallback(true)}
+            />
+          </Suspense>
+        )}
+      </div>
+
+      <div
+        className="w-full pt-3 mt-1 border-t"
+        style={{ borderColor: "var(--border-subtle)" }}
+      >
+        <RobotControlBar />
+      </div>
+    </div>
+  );
 
   const seriesValues =
     (performance?.series.length ?? 0) >= 2 && performance
@@ -215,32 +288,28 @@ export function Dashboard() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start animate-fade-in">
       {/* Main Nexus Wealth Command Center */}
-      <div
-        className={`${
-          showDockedAssistant ? "xl:col-span-8" : "xl:col-span-12"
-        } space-y-6 min-w-0`}
-      >
+      <div className="xl:col-span-8 space-y-6 min-w-0">
         {/* A. WEALTH OVERVIEW HERO (Prominent Institutional Terminal Hero) */}
         <section className="nexus-hero p-6 sm:p-7 overflow-hidden">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             {/* Primary Portfolio Value Focal Block */}
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#00C9F5]">
                   FINORA NEXUS · WEALTH TERMINAL
                 </span>
                 <span
-                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                  className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border"
                   style={{
-                    background: "rgba(245, 185, 40, 0.14)",
-                    borderColor: "rgba(245, 185, 40, 0.35)",
+                    background: "rgba(245, 185, 40, 0.12)",
+                    borderColor: "rgba(245, 185, 40, 0.32)",
                     color: "#F5B928",
                   }}
                 >
                   {portfolio.isIllustrative ? "Illustrative / Paper" : "Paper Mode"}
                 </span>
                 <span
-                  className="text-[10px] font-medium px-2 py-0.5 rounded-full border"
+                  className="text-[10px] font-medium px-2.5 py-0.5 rounded-full border"
                   style={{
                     background: "var(--bg-surface-subtle)",
                     borderColor: "var(--border-subtle)",
@@ -252,13 +321,13 @@ export function Dashboard() {
               </div>
 
               <div className="flex flex-wrap items-baseline gap-4 pt-1">
-                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-none">
+                <h1 className="text-4xl sm:text-[44px] font-extrabold tracking-tight leading-none tabular-nums">
                   {formatInrCompact(portfolio.totalValue)}
                 </h1>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold border ${
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold tabular-nums border ${
                     pnlPositive
-                      ? "bg-[#00C9F5]/12 border-[#00C9F5]/35 text-[#8DEEFF]"
+                      ? "bg-[#00C9F5]/10 border-[#00C9F5]/30 text-[#8DEEFF]"
                       : "bg-rose-500/12 border-rose-400/35 text-rose-300"
                   }`}
                 >
@@ -273,24 +342,32 @@ export function Dashboard() {
               </p>
             </div>
 
-            {/* Hero Sparkline + Actions */}
+            {/* Hero Sparkline + Aligned Actions */}
             <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3 flex-shrink-0">
-              <svg
-                width="140"
-                height="38"
-                viewBox="0 0 140 38"
-                className="opacity-90"
-                aria-hidden="true"
+              <div
+                className="rounded-xl px-3 py-1.5 border"
+                style={{
+                  background: "rgba(6, 17, 47, 0.45)",
+                  borderColor: "var(--border-subtle)",
+                }}
               >
-                <polyline
-                  fill="none"
-                  stroke="#00C9F5"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={sparkPoints}
-                />
-              </svg>
+                <svg
+                  width="140"
+                  height="38"
+                  viewBox="0 0 140 38"
+                  className="opacity-95"
+                  aria-hidden="true"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="#00C9F5"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={sparkPoints}
+                  />
+                </svg>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 {!isModeB && (
                   <button
@@ -298,7 +375,7 @@ export function Dashboard() {
                     onClick={activateFullBody}
                     className="btn-primary text-xs py-2 px-4"
                   >
-                    Wake AI Companion
+                    Ask AI Companion
                   </button>
                 )}
                 <button
@@ -321,7 +398,7 @@ export function Dashboard() {
               <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                 Invested Capital
               </p>
-              <p className="text-base sm:text-lg font-bold mt-0.5">
+              <p className="text-base sm:text-lg font-bold mt-0.5 tabular-nums">
                 {formatInrCompact(portfolio.totalInvested)}
               </p>
             </div>
@@ -329,7 +406,7 @@ export function Dashboard() {
               <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                 Holdings Value
               </p>
-              <p className="text-base sm:text-lg font-bold mt-0.5">
+              <p className="text-base sm:text-lg font-bold mt-0.5 tabular-nums">
                 {formatInrCompact(portfolio.holdingsValue)}
               </p>
             </div>
@@ -337,7 +414,7 @@ export function Dashboard() {
               <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                 Paper Cash
               </p>
-              <p className="text-base sm:text-lg font-bold mt-0.5 text-[#FFD86B]">
+              <p className="text-base sm:text-lg font-bold mt-0.5 text-[#FFD86B] tabular-nums">
                 {formatInrCompact(portfolio.cashAvailable)}
               </p>
             </div>
@@ -345,16 +422,29 @@ export function Dashboard() {
               <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                 Health &amp; Agent
               </p>
-              <p className="text-sm sm:text-base font-bold mt-0.5 text-[#00C9F5]">
-                {breachesCount === 0 ? "Optimal" : `${breachesCount} Alert`} ·{" "}
-                <span className="capitalize">{agentMandateStatus}</span>
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                    breachesCount === 0
+                      ? "bg-[#00C9F5]/10 border-[#00C9F5]/30 text-[#8DEEFF]"
+                      : "bg-amber-500/12 border-amber-400/35 text-amber-300"
+                  }`}
+                >
+                  {breachesCount === 0 ? "Optimal" : `${breachesCount} Alert`}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#087BEE]/35 bg-[#087BEE]/15 text-[#8DEEFF] capitalize">
+                  {agentMandateStatus}
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
+        {/* Dedicated AI Companion Stage for Tablet & Mobile (< 1280px) */}
+        {!isDesktop && companionStageCard}
+
         {/* B & C. Performance Visualization & Asset Allocation Intelligence */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <div className="lg:col-span-7 min-w-0">
             <PortfolioChart performance={performance} />
           </div>
@@ -370,13 +460,13 @@ export function Dashboard() {
         <AgentWorkflowPipeline state={workflowState} />
 
         {/* D. AI Intelligence Panel + Market Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <div className="lg:col-span-7 glass-card p-6 animate-fade-in min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h3 className="text-sm font-bold">Finora Intelligence</h3>
                 <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                  Explicit distinction between verified data, calculated analysis &amp; AI interpretation
+                  Calculated portfolio facts separated from AI interpretation
                 </p>
               </div>
               {!isModeB && (
@@ -396,26 +486,26 @@ export function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {topHolding && (
                 <div
-                  className="rounded-xl p-3.5 border"
+                  className="rounded-xl p-3.5 border transition-colors hover:border-[#00C9F5]/35"
                   style={{
                     background: "var(--bg-surface-subtle)",
                     borderColor: "var(--border-subtle)",
                   }}
                 >
                   <span className="text-[9px] font-bold uppercase tracking-wider text-[#00C9F5]">
-                    Verified Data · Concentration
+                    Verified Data · Health &amp; Weight
                   </span>
                   <p className="text-xs font-semibold mt-1">
                     {topHolding.name} ({topHoldingPct}%)
                   </p>
                   <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                    Largest position valued at {formatInrCompact(topHolding.currentValue)}.
+                    Top position valued at {formatInrCompact(topHolding.currentValue)}.
                   </p>
                 </div>
               )}
 
               <div
-                className="rounded-xl p-3.5 border"
+                className="rounded-xl p-3.5 border transition-colors hover:border-[#F5B928]/35"
                 style={{
                   background: "var(--bg-surface-subtle)",
                   borderColor: "var(--border-subtle)",
@@ -435,7 +525,7 @@ export function Dashboard() {
               </div>
 
               <div
-                className="rounded-xl p-3.5 border"
+                className="rounded-xl p-3.5 border transition-colors hover:border-[#8DEEFF]/35"
                 style={{
                   background: "var(--bg-surface-subtle)",
                   borderColor: "var(--border-subtle)",
@@ -453,7 +543,45 @@ export function Dashboard() {
               </div>
 
               <div
-                className="rounded-xl p-3.5 border"
+                className="rounded-xl p-3.5 border transition-colors hover:border-[#00C9F5]/35"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#00C9F5]">
+                  Verified Data · Feed Freshness
+                </span>
+                <p className="text-xs font-semibold mt-1">
+                  {marketItems.length > 0
+                    ? `${freshCount}/${marketItems.length} Reference Feeds Fresh`
+                    : "Reference Feeds Idle"}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Local reference pricing; no live broker execution.
+                </p>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border transition-colors hover:border-[#F5B928]/35"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#F5B928]">
+                  Verified Data · Agent Activity
+                </span>
+                <p className="text-xs font-semibold mt-1 capitalize">
+                  Mandate {agentMandateStatus} · {agentProposals.length} Proposal(s)
+                </p>
+                <p className="text-[11px] mt-0.5 truncate" style={{ color: "var(--text-muted)" }}>
+                  {latestActivity ? latestActivity.title : "No recent autonomous ledger events."}
+                </p>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border transition-colors hover:border-[#00C9F5]/35"
                 style={{
                   background: "var(--bg-surface-subtle)",
                   borderColor: "var(--border-subtle)",
@@ -463,10 +591,10 @@ export function Dashboard() {
                   AI Interpretation · Local Ollama
                 </span>
                 <p className="text-xs font-semibold mt-1">
-                  {isModeB ? `Companion ${robotState}` : "Ready on Demand"}
+                  {isModeB ? `Companion ${robotState}` : "Grounded Explanation Ready"}
                 </p>
                 <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                  Grounded in live PostgreSQL holdings; never fabricates returns.
+                  Explains holdings &amp; risk from PostgreSQL without inventing data.
                 </p>
               </div>
             </div>
@@ -553,78 +681,27 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Signature Holographic Robot Stage + Integrated Assistant (Desktop Mode B) */}
-      {showDockedAssistant && (
-        <aside
-          className="xl:col-span-4 space-y-4 sticky top-20"
-          data-robot-mode="active-3d"
-          data-robot-state={robotState}
-        >
-          <RobotAssistantPanel
-            pageContext={pageContext}
-            className="!w-full"
-            onStateChange={(next) => {
-              if (next === "listening") triggerGesture("LISTENING");
-              else if (next === "thinking") triggerGesture("THINKING");
-              else if (next === "pointing") triggerGesture("POINTING", 2600);
-              else if (next === "speaking") triggerGesture("SPEAKING", 3500);
-              else if (next === "offline") triggerGesture("OFFLINE");
-              else triggerGesture("IDLE");
-            }}
-            onClose={() => returnToPeeking("repeek")}
-            onHideRobot={() => returnToPeeking("minimize")}
-          />
+      {/* Dedicated AI Companion Stage + Integrated Assistant (Desktop >= 1280px) */}
+      {isDesktop && (
+        <aside className="xl:col-span-4 space-y-4 sticky top-20">
+          {companionStageCard}
 
-          <div
-            className="glass-card p-3 flex flex-col items-center overflow-hidden"
-            style={{
-              background:
-                "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.16), rgba(6, 17, 47, 0.9))",
-            }}
-          >
-            <div className="w-full flex items-center justify-between gap-2 px-1 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C9F5]">
-                Finora Holographic Stage · {robotState}
-              </span>
-              {hologramMode && (
-                <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-[#00C9F5]/20 text-[#8DEEFF] border border-[#00C9F5]/40">
-                  Hologram
-                </span>
-              )}
-            </div>
-
-            <div className="w-full h-80">
-              {webglFallback ? (
-                <div className="w-full h-full flex flex-col items-center justify-center">
-                  <img
-                    src="/assets/robot/finora-v2/turnaround/front.png"
-                    alt="Finora AI Robot"
-                    className="h-48 w-auto object-contain finora-robot-bob"
-                  />
-                </div>
-              ) : (
-                <Suspense
-                  fallback={
-                    <div className="w-full h-full flex items-center justify-center text-xs text-[#8DEEFF]">
-                      Initializing Finora Stage...
-                    </div>
-                  }
-                >
-                  <ThreeRobotCanvas
-                    clip={clip}
-                    faceMood={mood}
-                    hologramMode={hologramMode}
-                    turntable={turntable}
-                    onWebGLUnavailable={() => setWebglFallback(true)}
-                  />
-                </Suspense>
-              )}
-            </div>
-
-            <div className="w-full pt-2 border-t" style={{ borderColor: "var(--border-subtle)" }}>
-              <RobotControlBar />
-            </div>
-          </div>
+          {showDockedAssistant && (
+            <RobotAssistantPanel
+              pageContext={pageContext}
+              className="!w-full"
+              onStateChange={(next) => {
+                if (next === "listening") triggerGesture("LISTENING");
+                else if (next === "thinking") triggerGesture("THINKING");
+                else if (next === "pointing") triggerGesture("POINTING", 2600);
+                else if (next === "speaking") triggerGesture("SPEAKING", 3500);
+                else if (next === "offline") triggerGesture("OFFLINE");
+                else triggerGesture("IDLE");
+              }}
+              onClose={() => returnToPeeking("repeek")}
+              onHideRobot={() => returnToPeeking("minimize")}
+            />
+          )}
         </aside>
       )}
     </div>

@@ -37,6 +37,12 @@ export function FinoraRobot() {
     return <RobotLauncher onRestore={restoreFromMinimized} />;
   }
 
+  // On the Dashboard ("/"), the dedicated AI Companion Stage renders directly inside
+  // the Dashboard layout so the full robot is always visible without right-edge clipping.
+  if (pathname === "/" && !isModeB) {
+    return null;
+  }
+
   // MODE B: Active Full-Body 3D Robot + Assistant Panel (floating drawer on non-dashboard or <1280px)
   if (isModeB) {
     if (isDashboardDesktop) {
@@ -58,7 +64,7 @@ export function FinoraRobot() {
             {webglFallback ? (
               <div className="w-full h-full flex flex-col items-center justify-center">
                 <img
-                  src="/assets/robot/front.png"
+                  src="/assets/robot/finora-v2/turnaround/front.png"
                   alt="Finora AI Robot (2D Fallback)"
                   className="h-48 w-auto object-contain finora-robot-bob"
                 />

@@ -143,34 +143,34 @@ export default function ThreeRobotCanvas({
 
   return (
     <div
-      className={`relative w-full h-full flex flex-col items-center justify-end pb-3 select-none overflow-hidden ${className}`}
+      className={`relative w-full h-full flex flex-col items-center justify-end pt-3 pb-4 px-4 select-none overflow-hidden ${className}`}
       aria-label={spriteAlt}
       data-robot-sprite={spriteSrc}
     >
-      {/* Soft radial cyan backdrop */}
+      {/* Restrained cyan ambient stage illumination */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-6 bottom-4 top-4 rounded-full pointer-events-none"
+        className="absolute inset-x-4 bottom-5 top-2 rounded-full pointer-events-none"
         style={{
           background: hologramMode
-            ? "radial-gradient(circle, rgba(0, 201, 245, 0.28) 0%, transparent 70%)"
-            : "radial-gradient(circle, rgba(8, 123, 238, 0.16) 0%, transparent 72%)",
+            ? "radial-gradient(circle at 50% 48%, rgba(0, 201, 245, 0.26) 0%, rgba(8, 123, 238, 0.08) 48%, transparent 72%)"
+            : "radial-gradient(circle at 50% 48%, rgba(0, 201, 245, 0.16) 0%, rgba(8, 123, 238, 0.08) 46%, transparent 72%)",
         }}
       />
 
-      {/* Character Sprite */}
+      {/* Character Sprite (complete, unclipped, original proportions) */}
       <img
         key={spriteSrc}
         src={spriteSrc}
         alt={spriteAlt}
-        className={`relative z-10 max-h-[84%] w-auto object-contain transition-all duration-300 animate-fade-in ${
+        className={`relative z-10 max-h-[78%] max-w-[92%] w-auto object-contain transition-all duration-300 animate-fade-in ${
           reducedMotion ? "" : "finora-robot-bob"
         }`}
         style={{
           filter: hologramMode
-            ? "brightness(1.18) saturate(1.45) hue-rotate(-6deg) drop-shadow(0 0 16px rgba(0, 201, 245, 0.72))"
-            : "drop-shadow(0 12px 22px rgba(4, 14, 42, 0.55))",
-          opacity: hologramMode ? 0.84 : 1,
+            ? "brightness(1.16) saturate(1.4) hue-rotate(-6deg) drop-shadow(0 0 18px rgba(0, 201, 245, 0.68))"
+            : "drop-shadow(0 14px 24px rgba(3, 10, 28, 0.62))",
+          opacity: hologramMode ? 0.86 : 1,
         }}
       />
 
@@ -178,7 +178,7 @@ export default function ThreeRobotCanvas({
       {hologramMode && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 z-20 pointer-events-none opacity-35"
+          className="absolute inset-0 z-20 pointer-events-none opacity-30"
           style={{
             backgroundImage:
               "repeating-linear-gradient(0deg, transparent, transparent 4px, rgba(0, 201, 245, 0.35) 5px)",
@@ -186,21 +186,23 @@ export default function ThreeRobotCanvas({
         />
       )}
 
-      {/* Dual Concentric Holographic Projection Platform */}
+      {/* Subtle Dual-Ring Holographic Circular Platform */}
       <div
         aria-hidden="true"
-        className="relative z-0 -mt-3 w-44 h-7 rounded-[100%] border flex items-center justify-center pointer-events-none"
+        className="relative z-0 -mt-2 w-48 max-w-[82%] h-7 rounded-[100%] border flex items-center justify-center pointer-events-none"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(0, 201, 245, 0.38) 0%, rgba(8, 123, 238, 0.14) 60%, transparent 100%)",
-          borderColor: "rgba(0, 201, 245, 0.7)",
-          boxShadow: "0 0 26px rgba(0, 201, 245, 0.45)",
+            "radial-gradient(ellipse at center, rgba(0, 201, 245, 0.32) 0%, rgba(8, 123, 238, 0.12) 62%, transparent 100%)",
+          borderColor: "rgba(0, 201, 245, 0.55)",
+          boxShadow: "0 0 22px rgba(0, 201, 245, 0.32), inset 0 0 12px rgba(141, 238, 255, 0.18)",
         }}
       >
         <div
-          className="w-28 h-3.5 rounded-[100%] border"
-          style={{ borderColor: "rgba(141, 238, 255, 0.55)" }}
-        />
+          className="w-32 max-w-[68%] h-3.5 rounded-[100%] border flex items-center justify-center"
+          style={{ borderColor: "rgba(141, 238, 255, 0.45)" }}
+        >
+          <div className="w-16 h-1.5 rounded-[100%] bg-[#06112F]/60 blur-[2px]" />
+        </div>
       </div>
     </div>
   );

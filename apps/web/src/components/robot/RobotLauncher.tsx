@@ -15,9 +15,9 @@ export function RobotLauncher({ onRestore }: RobotLauncherProps) {
         boxShadow: "0 10px 28px rgba(6, 17, 47, 0.45)",
       }}
     >
-      <span className="h-6 w-6 rounded-full bg-[#F4F8FF] p-0.5 flex items-center justify-center">
+      <span className="h-6 w-6 rounded-full bg-[#071B49]/85 border border-[#00C9F5]/40 p-0.5 flex items-center justify-center overflow-hidden">
         <img
-          src="/assets/robot/happy.png"
+          src="/assets/robot/finora-v2/expressions/happy.png"
           alt="Finora AI"
           className="h-full w-full object-contain"
         />

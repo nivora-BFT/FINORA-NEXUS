@@ -57,15 +57,36 @@ export function PortfolioChart({
         { date: "Now", value: 1024000, benchmark: 988000 },
       ];
 
+  const firstVal = chartData[0]?.value ?? 0;
+  const lastVal = chartData[chartData.length - 1]?.value ?? 0;
+  const periodDelta = lastVal - firstVal;
+  const periodDeltaPct = firstVal > 0 ? (periodDelta / firstVal) * 100 : 0;
+  const deltaPositive = periodDelta >= 0;
+
   return (
-    <div className="glass-card p-6 animate-fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div className="glass-card p-6 h-full flex flex-col justify-between animate-fade-in">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
-          <h3 className="text-sm font-bold">Portfolio Performance</h3>
-          <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold tracking-tight">Portfolio Performance</h3>
+            {chartData.length >= 2 && (
+              <span
+                className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full border ${
+                  deltaPositive
+                    ? "bg-[#00C9F5]/10 border-[#00C9F5]/30 text-[#8DEEFF]"
+                    : "bg-rose-500/10 border-rose-400/30 text-rose-300"
+                }`}
+              >
+                {deltaPositive ? "▲" : "▼"} {formatInrCompact(Math.abs(periodDelta))} (
+                {deltaPositive ? "+" : ""}
+                {periodDeltaPct.toFixed(1)}%)
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>
             {hasVerified
-              ? "Verified portfolio valuation snapshots vs holdings basis"
-              : "Illustrative curve — snapshots accumulate as you trade"}
+              ? "Verified portfolio valuation snapshots vs holdings cost basis"
+              : "Illustrative curve — verified snapshots accumulate as you trade"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -81,7 +102,7 @@ export function PortfolioChart({
                 key={tf}
                 type="button"
                 onClick={() => setTimeframe(tf)}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition-colors ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all ${
                   timeframe === tf
                     ? "bg-[#087BEE] text-white shadow-sm"
                     : "hover:text-[#00C9F5]"
@@ -92,14 +113,14 @@ export function PortfolioChart({
             ))}
           </div>
           <span
-            className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border"
+            className="text-[10px] font-semibold px-2.5 py-1 rounded-full border"
             style={{
               background: hasVerified
-                ? "rgba(0, 201, 245, 0.14)"
-                : "rgba(245, 185, 40, 0.14)",
+                ? "rgba(0, 201, 245, 0.12)"
+                : "rgba(245, 185, 40, 0.12)",
               borderColor: hasVerified
-                ? "rgba(0, 201, 245, 0.35)"
-                : "rgba(245, 185, 40, 0.35)",
+                ? "rgba(0, 201, 245, 0.32)"
+                : "rgba(245, 185, 40, 0.32)",
               color: hasVerified ? "#00C9F5" : "#F5B928",
             }}
           >
@@ -108,56 +129,61 @@ export function PortfolioChart({
         </div>
       </div>
 
-      <div className="h-60 w-full">
+      <div className="h-64 sm:h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="finoraPortfolioFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#00C9F5" stopOpacity={0.36} />
-                <stop offset="95%" stopColor="#087BEE" stopOpacity={0.02} />
+                <stop offset="5%" stopColor="#00C9F5" stopOpacity={0.34} />
+                <stop offset="55%" stopColor="#087BEE" stopOpacity={0.12} />
+                <stop offset="95%" stopColor="#087BEE" stopOpacity={0.01} />
               </linearGradient>
               <linearGradient id="finoraBenchmarkFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#F5B928" stopOpacity={0.18} />
+                <stop offset="5%" stopColor="#F5B928" stopOpacity={0.14} />
                 <stop offset="95%" stopColor="#F5B928" stopOpacity={0.0} />
               </linearGradient>
             </defs>
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke={isDark ? "rgba(141, 238, 255, 0.1)" : "rgba(7, 87, 200, 0.1)"}
+              vertical={false}
+              stroke={isDark ? "rgba(141, 238, 255, 0.09)" : "rgba(7, 87, 200, 0.1)"}
             />
             <XAxis
               dataKey="date"
               tick={{ fontSize: 11, fill: isDark ? "#8FA6CF" : "#5C729E" }}
               axisLine={false}
               tickLine={false}
+              dy={6}
             />
             <YAxis
               tickFormatter={(v) => formatInrCompact(Number(v))}
               tick={{ fontSize: 11, fill: isDark ? "#8FA6CF" : "#5C729E" }}
               axisLine={false}
               tickLine={false}
-              width={66}
+              width={68}
             />
             <Tooltip
               formatter={(value: number, name: string) => [
                 formatInrCompact(Number(value)),
-                name === "value" ? "Portfolio" : "Holdings",
+                name === "value" ? "Portfolio Value" : "Holdings Basis",
               ]}
               contentStyle={{
-                backgroundColor: isDark ? "#071B49" : "#FFFFFF",
-                borderColor: isDark ? "rgba(0, 201, 245, 0.35)" : "rgba(7, 87, 200, 0.2)",
+                backgroundColor: isDark ? "rgba(6, 17, 47, 0.96)" : "#FFFFFF",
+                borderColor: isDark ? "rgba(0, 201, 245, 0.38)" : "rgba(7, 87, 200, 0.22)",
                 borderRadius: "12px",
                 color: isDark ? "#FFFFFF" : "#071B49",
                 fontSize: "12px",
+                boxShadow: "0 12px 28px rgba(3, 10, 28, 0.45)",
               }}
             />
             <Area
               type="monotone"
               dataKey="benchmark"
               stroke="#F5B928"
-              strokeWidth={1.8}
+              strokeWidth={1.6}
               strokeDasharray="4 4"
               fill="url(#finoraBenchmarkFill)"
+              activeDot={{ r: 4, stroke: "#FFD86B", strokeWidth: 1.5, fill: "#F5B928" }}
             />
             <Area
               type="monotone"
@@ -165,6 +191,7 @@ export function PortfolioChart({
               stroke="#00C9F5"
               strokeWidth={2.5}
               fill="url(#finoraPortfolioFill)"
+              activeDot={{ r: 5, stroke: "#8DEEFF", strokeWidth: 2, fill: "#00C9F5" }}
             />
           </AreaChart>
         </ResponsiveContainer>
