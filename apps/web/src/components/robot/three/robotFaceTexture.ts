@@ -11,6 +11,9 @@ export type RobotFaceMood =
   | "confused"
   | "sad"
   | "angry"
+  | "sleepy"
+  | "heart-eyes"
+  | "star-eyes"
   | "celebrating"
   | "concerned"
   | "blink";

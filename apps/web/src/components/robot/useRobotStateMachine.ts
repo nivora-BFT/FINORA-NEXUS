@@ -26,6 +26,8 @@ export type RobotState =
   | "PRESENTING"
   | "VICTORY"
   | "CELEBRATING"
+  | "DANCING"
+  | "HEART"
   | "WALKING"
   | "TURNING"
   | "THUMBS_UP"
@@ -76,6 +78,10 @@ export function mapStateTo3DClip(state: RobotState): {
       return { clip: "point", mood: "happy" };
     case "CELEBRATING":
       return { clip: "celebrate", mood: "celebrating" };
+    case "DANCING":
+      return { clip: "dance", mood: "excited" };
+    case "HEART":
+      return { clip: "heart", mood: "heart-eyes" };
     case "WALKING":
       return { clip: "walk", mood: "happy" };
     case "TURNING":
@@ -207,6 +213,8 @@ export function useRobotStateMachine() {
         | "PRESENTING"
         | "VICTORY"
         | "CELEBRATING"
+        | "DANCING"
+        | "HEART"
         | "THUMBS_UP"
         | "NODDING"
         | "CONFUSED"

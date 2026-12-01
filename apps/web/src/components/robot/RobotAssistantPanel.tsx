@@ -124,8 +124,18 @@ export function RobotAssistantPanel({
           borderColor: "rgba(0, 201, 245, 0.28)",
         }}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#00C9F5] animate-pulse flex-shrink-0" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-[#06112F]/80 border border-[#00C9F5]/35 p-0.5 flex items-center justify-center flex-shrink-0">
+            <img
+              src={
+                loading
+                  ? "/assets/robot/finora-v2/expressions/thinking.png"
+                  : "/assets/robot/finora-v2/expressions/happy.png"
+              }
+              alt="Finora AI"
+              className="h-full w-full object-contain"
+            />
+          </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-white truncate">
               Finora AI Assistant

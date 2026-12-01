@@ -93,10 +93,24 @@ export function RobotControlBar({ compact = false }: { compact?: boolean }) {
         </button>
         <button
           type="button"
+          onClick={() => triggerGesture("DANCING", 2800)}
+          className={`${pillBase} ${state === "DANCING" ? pillActive : pillIdle}`}
+        >
+          Dance
+        </button>
+        <button
+          type="button"
           onClick={() => triggerGesture("CELEBRATING", 2000)}
           className={`${pillBase} ${state === "CELEBRATING" ? pillActive : pillGold}`}
         >
           Celebrate
+        </button>
+        <button
+          type="button"
+          onClick={() => triggerGesture("HEART", 2200)}
+          className={`${pillBase} ${state === "HEART" ? pillActive : pillIdle}`}
+        >
+          Heart
         </button>
       </div>
 
