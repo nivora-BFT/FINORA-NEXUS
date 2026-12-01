@@ -137,6 +137,25 @@ export function Dashboard() {
     performance?.series.slice(-7).map((p) => p.totalValue) ??
     [940000, 962000, 958000, 985000, 1002000, 1024000];
 
+  const sortedByWeight = [...portfolio.holdings].sort(
+    (a, b) => b.currentValue - a.currentValue,
+  );
+  const topHolding = sortedByWeight[0] ?? null;
+  const topHoldingPct =
+    topHolding && portfolio.totalValue > 0
+      ? ((topHolding.currentValue / portfolio.totalValue) * 100).toFixed(1)
+      : "0.0";
+  const cashPct =
+    portfolio.totalValue > 0
+      ? ((portfolio.cashAvailable / portfolio.totalValue) * 100).toFixed(1)
+      : "0.0";
+  const todayLabel = new Date().toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start animate-fade-in">
       {/* Main Command Center Column */}
@@ -166,9 +185,22 @@ export function Dashboard() {
                 >
                   {portfolio.isIllustrative ? "Illustrative / Paper" : "Paper"}
                 </span>
+                <span
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                  style={{
+                    background: "rgba(0, 201, 245, 0.12)",
+                    borderColor: "rgba(0, 201, 245, 0.3)",
+                    color: "#8DEEFF",
+                  }}
+                >
+                  {todayLabel}
+                </span>
               </div>
               <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                Persisted in PostgreSQL · Reference prices are not live broker feeds.
+                Persisted in PostgreSQL · Reference prices (not live broker feeds) · AI Agent{" "}
+                <span className="text-[#00C9F5] font-semibold">
+                  {isModeB ? "Active" : "Standby"}
+                </span>
               </p>
             </div>
           </div>
@@ -349,7 +381,72 @@ export function Dashboard() {
           <div className="lg:col-span-7 min-w-0">
             <HoldingsTable holdings={portfolio.holdings} />
           </div>
-          <div className="lg:col-span-5 min-w-0">
+          <div className="lg:col-span-5 space-y-6 min-w-0">
+            {/* Finora Wealth Intelligence Insights (Deterministic vs AI clearly labelled) */}
+            <div className="glass-card p-6 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="text-sm font-bold">AI Wealth Insights</h3>
+                  <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    Verified deterministic metrics + Finora AI companion
+                  </p>
+                </div>
+                <span
+                  className="text-[9px] font-semibold px-2 py-0.5 rounded-full border"
+                  style={{
+                    background: "rgba(0, 201, 245, 0.12)",
+                    borderColor: "rgba(0, 201, 245, 0.3)",
+                    color: "#00C9F5",
+                  }}
+                >
+                  Verified Data
+                </span>
+              </div>
+              <ul className="space-y-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+                {topHolding && (
+                  <li className="flex items-start gap-2">
+                    <span className="text-[#00C9F5] font-bold">•</span>
+                    <span>
+                      Top position: <strong>{topHolding.name}</strong> at{" "}
+                      <strong>{topHoldingPct}%</strong> of total portfolio (
+                      {formatInrCompact(topHolding.currentValue)}).
+                    </span>
+                  </li>
+                )}
+                <li className="flex items-start gap-2">
+                  <span className="text-[#F5B928] font-bold">•</span>
+                  <span>
+                    Uninvested paper cash: <strong>{formatInrCompact(portfolio.cashAvailable)}</strong>{" "}
+                    ({cashPct}% liquidity buffer).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-[#00C9F5] font-bold">•</span>
+                  <span>
+                    Guardrail status:{" "}
+                    <strong>
+                      {breachesCount === 0
+                        ? "All deterministic concentration limits clear"
+                        : `${breachesCount} guardrail alert(s) require review`}
+                    </strong>
+                    .
+                  </span>
+                </li>
+              </ul>
+              {!isModeB && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    activateFullBody();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="btn-secondary text-xs w-full mt-4 py-2"
+                >
+                  Ask Finora AI to Explain Portfolio
+                </button>
+              )}
+            </div>
+
             <ActivityFeed activities={activities} />
           </div>
         </div>

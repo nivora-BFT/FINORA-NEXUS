@@ -24,11 +24,30 @@ const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
 
 export function Layout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("finora-sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [marketOpen, setMarketOpen] = useState<boolean | null>(null);
   const [userLabel, setUserLabel] = useState("Paper Investor");
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  const toggleCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("finora-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const meta = ROUTE_META[pathname] ?? {
     title: "Finora",
@@ -72,7 +91,12 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex overflow-x-hidden finora-telemetry-grid relative">
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        open={sidebarOpen}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleCollapse}
+        onClose={() => setSidebarOpen(false)}
+      />
 
       {sidebarOpen && (
         <div
@@ -81,7 +105,11 @@ export function Layout({ children }: { children: ReactNode }) {
         />
       )}
 
-      <div className="flex-1 lg:ml-64 flex flex-col min-w-0 relative">
+      <div
+        className={`flex-1 flex flex-col min-w-0 relative transition-all duration-200 ${
+          sidebarCollapsed ? "lg:ml-20" : "lg:ml-64"
+        }`}
+      >
         {/* Futuristic Topbar */}
         <header
           className="sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3"
@@ -108,10 +136,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 <FinoraBrandLogo size="sm" />
               </div>
 
+              <div className="hidden lg:block min-w-0 mr-2">
+                <h2 className="text-sm font-bold tracking-tight truncate">
+                  {meta.title}
+                </h2>
+                <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+                  {meta.subtitle}
+                </p>
+              </div>
+
               {/* Search stocks & funds */}
               <form
                 onSubmit={handleSearch}
-                className="hidden md:flex items-center gap-2 rounded-xl px-3 py-1.5 border w-64 xl:w-80 transition-colors focus-within:border-[#00C9F5]"
+                className="hidden md:flex items-center gap-2 rounded-xl px-3 py-1.5 border w-52 xl:w-72 transition-colors focus-within:border-[#00C9F5]"
                 style={{
                   background: "var(--bg-input)",
                   borderColor: "var(--border-subtle)",

@@ -153,16 +153,20 @@ const NAV_SECTIONS = [
 
 export function Sidebar({
   open = false,
+  collapsed = false,
+  onToggleCollapse,
   onClose,
 }: {
   open?: boolean;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onClose?: () => void;
 }) {
   return (
     <aside
-      className={`fixed left-0 top-0 bottom-0 w-64 text-white flex flex-col z-40 border-r transition-transform duration-200 ${
-        open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-      }`}
+      className={`fixed left-0 top-0 bottom-0 text-white flex flex-col z-40 border-r transition-all duration-200 ${
+        collapsed ? "w-64 lg:w-20" : "w-64"
+      } ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       style={{
         background: "var(--bg-sidebar)",
         borderColor: "rgba(0, 201, 245, 0.16)",
@@ -170,12 +174,27 @@ export function Sidebar({
     >
       {/* Official Brand Header */}
       <div
-        className="px-4 py-4 border-b flex items-center justify-between gap-2"
+        className={`px-3.5 py-4 border-b flex items-center ${
+          collapsed
+            ? "lg:flex-col lg:justify-center lg:py-3 justify-between"
+            : "justify-between"
+        } gap-2`}
         style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
       >
         <NavLink to="/" onClick={onClose} className="block focus:outline-none">
-          <FinoraBrandLogo size="md" surface="dark" />
+          <FinoraBrandLogo size="md" collapsed={collapsed} surface="dark" />
         </NavLink>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden lg:inline-flex items-center justify-center rounded-lg h-7 w-7 text-xs text-[#8DEEFF] hover:text-white hover:bg-white/10 border border-[#00C9F5]/20 flex-shrink-0"
+          >
+            {collapsed ? "»" : "«"}
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
@@ -189,12 +208,14 @@ export function Sidebar({
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-5">
+      <nav className="flex-1 px-2.5 py-4 overflow-y-auto space-y-5">
         {NAV_SECTIONS.map((section) => (
           <div key={section.title}>
-            <p className="px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7183A8] mb-2">
-              {section.title}
-            </p>
+            {!collapsed && (
+              <p className="px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7183A8] mb-2">
+                {section.title}
+              </p>
+            )}
             <div className="space-y-1">
               {section.items.map((item) => (
                 <NavLink
@@ -202,8 +223,9 @@ export function Sidebar({
                   to={item.to}
                   end={item.to === "/"}
                   onClick={onClose}
+                  title={item.label}
                   className={({ isActive }) =>
-                    `nav-item relative ${isActive ? "active" : ""}`
+                    `nav-item relative ${collapsed ? "lg:justify-center lg:px-2" : ""} ${isActive ? "active" : ""}`
                   }
                 >
                   {({ isActive }) => (
@@ -217,7 +239,7 @@ export function Sidebar({
                       <span className={isActive ? "text-[#00C9F5]" : "text-[#7183A8]"}>
                         <NavIcon name={item.icon} />
                       </span>
-                      <span>{item.label}</span>
+                      <span className={collapsed ? "lg:hidden" : ""}>{item.label}</span>
                     </>
                   )}
                 </NavLink>
@@ -228,29 +250,31 @@ export function Sidebar({
       </nav>
 
       {/* Brand Footer */}
-      <div
-        className="p-4 border-t"
-        style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
-      >
+      {!collapsed && (
         <div
-          className="rounded-xl p-3 border"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(7, 87, 200, 0.25), rgba(0, 201, 245, 0.1))",
-            borderColor: "rgba(0, 201, 245, 0.26)",
-          }}
+          className="p-4 border-t"
+          style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
         >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-[#00C9F5] animate-pulse" />
-            <span className="text-xs font-semibold text-[#8DEEFF]">
-              Paper Portfolio Active
-            </span>
+          <div
+            className="rounded-xl p-3 border"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(7, 87, 200, 0.25), rgba(0, 201, 245, 0.1))",
+              borderColor: "rgba(0, 201, 245, 0.26)",
+            }}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-2 h-2 rounded-full bg-[#00C9F5] animate-pulse" />
+              <span className="text-xs font-semibold text-[#8DEEFF]">
+                Paper Portfolio Active
+              </span>
+            </div>
+            <p className="text-[11px] text-[#9EB5DF] leading-relaxed">
+              ₹0-cost local AI &amp; PostgreSQL wealth engine. No live orders.
+            </p>
           </div>
-          <p className="text-[11px] text-[#9EB5DF] leading-relaxed">
-            ₹0-cost local AI &amp; PostgreSQL wealth engine. No live orders.
-          </p>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

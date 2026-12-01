@@ -48,7 +48,9 @@ export function FinancialGoals({ goals }: { goals: FinancialGoal[] }) {
                   <div className="min-w-0">
                     <p className="text-xs font-semibold truncate">{goal.name}</p>
                     <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-                      Target: {formatInrCompact(goal.targetAmount)} · {goal.targetDate}
+                      Target: {formatInrCompact(goal.targetAmount)} · Remaining:{" "}
+                      {formatInrCompact(Math.max(0, goal.targetAmount - goal.currentAmount))} ·{" "}
+                      {goal.targetDate}
                     </p>
                   </div>
                 </div>
