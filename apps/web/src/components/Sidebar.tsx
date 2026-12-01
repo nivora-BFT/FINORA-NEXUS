@@ -121,7 +121,7 @@ function NavIcon({ name }: { name: string }) {
 
 const NAV_SECTIONS = [
   {
-    title: "CORE WEALTH",
+    title: "WEALTH",
     items: [
       { to: "/", label: "Dashboard", icon: "dashboard" },
       { to: "/portfolio", label: "Portfolio", icon: "portfolio" },
@@ -131,7 +131,7 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    title: "INTELLIGENCE & LEDGER",
+    title: "INTELLIGENCE",
     items: [
       { to: "/strategy", label: "Strategy & Sim", icon: "strategy" },
       { to: "/risk", label: "Risk Analysis", icon: "risk" },
@@ -141,7 +141,7 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    title: "FINORA AI & ACCOUNT",
+    title: "ACCOUNT",
     items: [
       { to: "/ai-agent", label: "AI Wealth Agent", icon: "ai" },
       { to: "/agent-control", label: "Agent Control", icon: "control" },

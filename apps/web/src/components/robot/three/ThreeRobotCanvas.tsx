@@ -186,17 +186,22 @@ export default function ThreeRobotCanvas({
         />
       )}
 
-      {/* Circular Holographic Projection Platform */}
+      {/* Dual Concentric Holographic Projection Platform */}
       <div
         aria-hidden="true"
-        className="relative z-0 -mt-3 w-40 h-6 rounded-[100%] border pointer-events-none"
+        className="relative z-0 -mt-3 w-44 h-7 rounded-[100%] border flex items-center justify-center pointer-events-none"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(0, 201, 245, 0.34) 0%, rgba(8, 123, 238, 0.12) 60%, transparent 100%)",
-          borderColor: "rgba(0, 201, 245, 0.65)",
-          boxShadow: "0 0 22px rgba(0, 201, 245, 0.45)",
+            "radial-gradient(ellipse at center, rgba(0, 201, 245, 0.38) 0%, rgba(8, 123, 238, 0.14) 60%, transparent 100%)",
+          borderColor: "rgba(0, 201, 245, 0.7)",
+          boxShadow: "0 0 26px rgba(0, 201, 245, 0.45)",
         }}
-      />
+      >
+        <div
+          className="w-28 h-3.5 rounded-[100%] border"
+          style={{ borderColor: "rgba(141, 238, 255, 0.55)" }}
+        />
+      </div>
     </div>
   );
 }

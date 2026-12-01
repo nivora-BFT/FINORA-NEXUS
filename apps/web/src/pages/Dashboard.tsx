@@ -7,6 +7,8 @@ import type {
   PortfolioSummary,
 } from "@finora/shared";
 import {
+  fetchAgentMandate,
+  fetchAgentProposals,
   fetchMarketWatch,
   fetchPortfolioActivity,
   fetchPortfolioPerformance,
@@ -14,7 +16,10 @@ import {
   fetchRiskReport,
   formatInrCompact,
 } from "../lib/api";
-import { StatCard } from "../components/StatCard";
+import {
+  AgentWorkflowPipeline,
+  type AgentWorkflowState,
+} from "../components/AgentWorkflowPipeline";
 import { AssetAllocation } from "../components/AssetAllocation";
 import { FinancialGoals } from "../components/FinancialGoals";
 import { PortfolioChart } from "../components/PortfolioChart";
@@ -39,6 +44,10 @@ export function Dashboard() {
     ReturnType<typeof fetchRiskReport>
   > | null>(null);
   const [marketItems, setMarketItems] = useState<MarketWatchItem[]>([]);
+  const [agentMandateStatus, setAgentMandateStatus] = useState<string>("paused");
+  const [agentProposals, setAgentProposals] = useState<
+    Awaited<ReturnType<typeof fetchAgentProposals>>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
@@ -59,19 +68,32 @@ export function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const [summary, activityList, perf, riskRes, marketRes] =
-        await Promise.all([
-          fetchPortfolioSummary(),
-          fetchPortfolioActivity(),
-          fetchPortfolioPerformance(),
-          fetchRiskReport().catch(() => null),
-          fetchMarketWatch().catch(() => null),
-        ]);
+      const [
+        summary,
+        activityList,
+        perf,
+        riskRes,
+        marketRes,
+        mandateRes,
+        proposalsRes,
+      ] = await Promise.all([
+        fetchPortfolioSummary(),
+        fetchPortfolioActivity(),
+        fetchPortfolioPerformance(),
+        fetchRiskReport().catch(() => null),
+        fetchMarketWatch().catch(() => null),
+        fetchAgentMandate().catch(() => null),
+        fetchAgentProposals().catch(() => []),
+      ]);
       setPortfolio(summary);
       setActivities(activityList);
       setPerformance(perf);
       setRiskReport(riskRes);
-      setMarketItems(marketRes?.items.slice(0, 3) ?? []);
+      setMarketItems(marketRes?.items.slice(0, 4) ?? []);
+      setAgentMandateStatus(
+        mandateRes ? (mandateRes.isPaused ? "paused" : "active") : "paused",
+      );
+      setAgentProposals(proposalsRes);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load portfolio data",
@@ -99,15 +121,10 @@ export function Dashboard() {
   if (loading) {
     return (
       <div className="space-y-6 animate-fade-in" aria-busy="true">
-        <div className="h-20 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <div className="lg:col-span-3 h-72 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
-          <div className="lg:col-span-2 h-72 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
+        <div className="h-44 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 h-72 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
+          <div className="lg:col-span-5 h-72 rounded-2xl bg-[#0B1F52]/50 animate-pulse" />
         </div>
       </div>
     );
@@ -134,8 +151,18 @@ export function Dashboard() {
   const { clip, mood } = mapStateTo3DClip(robotState);
 
   const seriesValues =
-    performance?.series.slice(-7).map((p) => p.totalValue) ??
-    [940000, 962000, 958000, 985000, 1002000, 1024000];
+    (performance?.series.length ?? 0) >= 2 && performance
+      ? performance.series.slice(-10).map((p) => p.totalValue)
+      : [940000, 962000, 958000, 985000, 1002000, 1024000];
+  const sparkPoints = seriesValues
+    .map((v, i) => {
+      const min = Math.min(...seriesValues);
+      const max = Math.max(...seriesValues);
+      const x = (i / Math.max(1, seriesValues.length - 1)) * 140;
+      const y = max === min ? 18 : 34 - ((v - min) / (max - min)) * 28;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
 
   const sortedByWeight = [...portfolio.holdings].sort(
     (a, b) => b.currentValue - a.currentValue,
@@ -149,6 +176,15 @@ export function Dashboard() {
     portfolio.totalValue > 0
       ? ((portfolio.cashAvailable / portfolio.totalValue) * 100).toFixed(1)
       : "0.0";
+
+  const avgGoalPct =
+    portfolio.goals.length > 0
+      ? Math.round(
+          portfolio.goals.reduce((s, g) => s + g.progressPct, 0) /
+            portfolio.goals.length,
+        )
+      : 0;
+
   const todayLabel = new Date().toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",
@@ -156,25 +192,43 @@ export function Dashboard() {
     year: "numeric",
   });
 
+  // Strict PostgreSQL-confirmed Agent Workflow State
+  const hasApproved = agentProposals.some(
+    (p) => p.status === "approved" || p.status === "executed",
+  );
+  const hasExecuted =
+    agentProposals.some((p) => p.status === "executed") ||
+    activities.some((a) => a.activityType === "PAPER_ORDER_FILLED");
+
+  const workflowState: AgentWorkflowState = {
+    observed: Boolean(portfolio),
+    analyzed: Boolean(riskReport),
+    planned: agentMandateStatus === "active",
+    validated: riskReport !== null,
+    proposed: agentProposals.length > 0,
+    approved: hasApproved,
+    executed: hasExecuted,
+    reconciled: hasExecuted && Boolean(portfolio),
+    mandateStatus: agentMandateStatus,
+  };
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start animate-fade-in">
-      {/* Main Command Center Column */}
+      {/* Main Nexus Wealth Command Center */}
       <div
         className={`${
           showDockedAssistant ? "xl:col-span-8" : "xl:col-span-12"
         } space-y-6 min-w-0`}
       >
-        {/* Welcome & Portfolio Health Banner */}
-        <div className="glass-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#0757C8] to-[#00C9F5] flex items-center justify-center text-white text-xl shadow-[0_0_24px_rgba(0,201,245,0.3)] flex-shrink-0">
-              ⚡
-            </div>
-            <div className="min-w-0">
+        {/* A. WEALTH OVERVIEW HERO (Prominent Institutional Terminal Hero) */}
+        <section className="nexus-hero p-6 sm:p-7 overflow-hidden">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            {/* Primary Portfolio Value Focal Block */}
+            <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight truncate">
-                  {portfolio.portfolioName}
-                </h1>
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#00C9F5]">
+                  FINORA NEXUS · WEALTH TERMINAL
+                </span>
                 <span
                   className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
                   style={{
@@ -183,121 +237,123 @@ export function Dashboard() {
                     color: "#F5B928",
                   }}
                 >
-                  {portfolio.isIllustrative ? "Illustrative / Paper" : "Paper"}
+                  {portfolio.isIllustrative ? "Illustrative / Paper" : "Paper Mode"}
                 </span>
                 <span
-                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                  className="text-[10px] font-medium px-2 py-0.5 rounded-full border"
                   style={{
-                    background: "rgba(0, 201, 245, 0.12)",
-                    borderColor: "rgba(0, 201, 245, 0.3)",
-                    color: "#8DEEFF",
+                    background: "var(--bg-surface-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-muted)",
                   }}
                 >
                   {todayLabel}
                 </span>
               </div>
-              <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                Persisted in PostgreSQL · Reference prices (not live broker feeds) · AI Agent{" "}
-                <span className="text-[#00C9F5] font-semibold">
-                  {isModeB ? "Active" : "Standby"}
+
+              <div className="flex flex-wrap items-baseline gap-4 pt-1">
+                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight leading-none">
+                  {formatInrCompact(portfolio.totalValue)}
+                </h1>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold border ${
+                    pnlPositive
+                      ? "bg-[#00C9F5]/12 border-[#00C9F5]/35 text-[#8DEEFF]"
+                      : "bg-rose-500/12 border-rose-400/35 text-rose-300"
+                  }`}
+                >
+                  {pnlPositive ? "▲" : "▼"}{" "}
+                  {formatInrCompact(Math.abs(portfolio.totalPnl))} (
+                  {portfolio.totalPnlPct.toFixed(1)}%)
                 </span>
+              </div>
+
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                {portfolio.portfolioName} · Persisted in PostgreSQL · Reference prices (not live broker feeds)
               </p>
+            </div>
+
+            {/* Hero Sparkline + Actions */}
+            <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3 flex-shrink-0">
+              <svg
+                width="140"
+                height="38"
+                viewBox="0 0 140 38"
+                className="opacity-90"
+                aria-hidden="true"
+              >
+                <polyline
+                  fill="none"
+                  stroke="#00C9F5"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={sparkPoints}
+                />
+              </svg>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isModeB && (
+                  <button
+                    type="button"
+                    onClick={activateFullBody}
+                    className="btn-primary text-xs py-2 px-4"
+                  >
+                    Wake AI Companion
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void loadData()}
+                  className="btn-secondary text-xs py-2 px-3.5"
+                >
+                  Refresh
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-            <div
-              className="rounded-xl px-3.5 py-2 border text-right"
-              style={{
-                background: "var(--bg-surface-subtle)",
-                borderColor:
-                  breachesCount === 0
-                    ? "rgba(0, 201, 245, 0.3)"
-                    : "rgba(245, 185, 40, 0.4)",
-              }}
-            >
+          {/* Institutional Telemetry Metric Strip */}
+          <div
+            className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-5 border-t"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <div>
               <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-                Portfolio Health
+                Invested Capital
               </p>
-              <p
-                className={`text-xs font-bold ${
-                  breachesCount === 0 ? "text-[#00C9F5]" : "text-[#F5B928]"
-                }`}
-              >
-                {breachesCount === 0
-                  ? "Optimal · Clear"
-                  : `${breachesCount} Guardrail Alert(s)`}
+              <p className="text-base sm:text-lg font-bold mt-0.5">
+                {formatInrCompact(portfolio.totalInvested)}
               </p>
             </div>
-
-            {!isModeB && (
-              <button
-                type="button"
-                onClick={activateFullBody}
-                className="btn-primary text-xs py-2 px-3.5"
-              >
-                Wake 3D AI
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void loadData()}
-              className="btn-secondary text-xs py-2 px-3.5"
-            >
-              Refresh
-            </button>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+                Holdings Value
+              </p>
+              <p className="text-base sm:text-lg font-bold mt-0.5">
+                {formatInrCompact(portfolio.holdingsValue)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+                Paper Cash
+              </p>
+              <p className="text-base sm:text-lg font-bold mt-0.5 text-[#FFD86B]">
+                {formatInrCompact(portfolio.cashAvailable)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+                Health &amp; Agent
+              </p>
+              <p className="text-sm sm:text-base font-bold mt-0.5 text-[#00C9F5]">
+                {breachesCount === 0 ? "Optimal" : `${breachesCount} Alert`} ·{" "}
+                <span className="capitalize">{agentMandateStatus}</span>
+              </p>
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* 4 Summary KPI Cards with Sparklines */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            label="Portfolio Value"
-            value={formatInrCompact(portfolio.totalValue)}
-            change={`${pnlPositive ? "▲" : "▼"} ${formatInrCompact(Math.abs(portfolio.totalPnl))} (${portfolio.totalPnlPct.toFixed(1)}%)`}
-            changeType={pnlPositive ? "positive" : "negative"}
-            icon="💼"
-            iconBg="rgba(8, 123, 238, 0.18)"
-            iconColor="#00C9F5"
-            sparkline={seriesValues}
-          />
-          <StatCard
-            label="Holdings Value"
-            value={formatInrCompact(portfolio.holdingsValue)}
-            change={`Invested ${formatInrCompact(portfolio.totalInvested)}`}
-            changeType="neutral"
-            icon="📈"
-            iconBg="rgba(0, 201, 245, 0.16)"
-            iconColor="#8DEEFF"
-            sparkline={[82, 86, 85, 89, 92, 95]}
-          />
-          <StatCard
-            label="Paper Cash"
-            value={formatInrCompact(portfolio.cashAvailable)}
-            change="Available for paper orders"
-            changeType="neutral"
-            icon="💵"
-            iconBg="rgba(245, 185, 40, 0.16)"
-            iconColor="#F5B928"
-            sparkline={[50, 48, 49, 47, 46, 46]}
-          />
-          <StatCard
-            label="Risk & Goals"
-            value={`${portfolio.goals.length} Goals`}
-            change={
-              breachesCount === 0
-                ? `${portfolio.holdings.length} holdings · Clear`
-                : `${breachesCount} guardrail breach(es)`
-            }
-            changeType={breachesCount === 0 ? "positive" : "negative"}
-            icon="🛡️"
-            iconBg="rgba(7, 87, 200, 0.22)"
-            iconColor="#FFD86B"
-            sparkline={[40, 45, 48, 52, 58, 62]}
-          />
-        </div>
-
-        {/* Performance & Asset Allocation */}
+        {/* B & C. Performance Visualization & Asset Allocation Intelligence */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 min-w-0">
             <PortfolioChart performance={performance} />
@@ -310,25 +366,126 @@ export function Dashboard() {
           </div>
         </div>
 
-        {/* Goals & Market Overview */}
+        {/* F. Autonomous Agent Activity Pipeline */}
+        <AgentWorkflowPipeline state={workflowState} />
+
+        {/* D. AI Intelligence Panel + Market Overview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 min-w-0">
-            <FinancialGoals goals={portfolio.goals} />
+          <div className="lg:col-span-7 glass-card p-6 animate-fade-in min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="text-sm font-bold">Finora Intelligence</h3>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Explicit distinction between verified data, calculated analysis &amp; AI interpretation
+                </p>
+              </div>
+              {!isModeB && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    activateFullBody();
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="btn-secondary text-xs py-1.5 px-3"
+                >
+                  Ask Finora AI
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {topHolding && (
+                <div
+                  className="rounded-xl p-3.5 border"
+                  style={{
+                    background: "var(--bg-surface-subtle)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#00C9F5]">
+                    Verified Data · Concentration
+                  </span>
+                  <p className="text-xs font-semibold mt-1">
+                    {topHolding.name} ({topHoldingPct}%)
+                  </p>
+                  <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    Largest position valued at {formatInrCompact(topHolding.currentValue)}.
+                  </p>
+                </div>
+              )}
+
+              <div
+                className="rounded-xl p-3.5 border"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#F5B928]">
+                  Calculated Analysis · Risk
+                </span>
+                <p className="text-xs font-semibold mt-1">
+                  {breachesCount === 0
+                    ? "Guardrails Clear"
+                    : `${breachesCount} Guardrail Alert(s)`}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Cash liquidity buffer at {cashPct}% ({formatInrCompact(portfolio.cashAvailable)}).
+                </p>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#8DEEFF]">
+                  Calculated Analysis · Goals
+                </span>
+                <p className="text-xs font-semibold mt-1">
+                  {portfolio.goals.length} Active Goals ({avgGoalPct}% avg)
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Tracked toward target corpus milestones in INR.
+                </p>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[9px] font-bold uppercase tracking-wider text-[#00C9F5]">
+                  AI Interpretation · Local Ollama
+                </span>
+                <p className="text-xs font-semibold mt-1">
+                  {isModeB ? `Companion ${robotState}` : "Ready on Demand"}
+                </p>
+                <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Grounded in live PostgreSQL holdings; never fabricates returns.
+                </p>
+              </div>
+            </div>
           </div>
 
+          {/* Market Overview */}
           <div className="lg:col-span-5 glass-card p-6 min-w-0">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
-                <h3 className="text-sm font-bold">Market Overview</h3>
+                <h3 className="text-sm font-bold">Market Intelligence</h3>
                 <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                  Tracked reference instruments &amp; freshness
+                  Tracked reference instruments &amp; feed freshness
                 </p>
               </div>
               <Link
                 to="/market-watch"
                 className="text-xs font-semibold text-[#00C9F5] hover:underline"
               >
-                View All →
+                Market Watch →
               </Link>
             </div>
 
@@ -337,7 +494,7 @@ export function Dashboard() {
                 No tracked market instruments loaded.
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {marketItems.map((item) => (
                   <div
                     key={item.instrumentId}
@@ -376,77 +533,13 @@ export function Dashboard() {
           </div>
         </div>
 
-        {/* Holdings & Activity */}
+        {/* E. Holdings Table, Goals & Recent Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 min-w-0">
             <HoldingsTable holdings={portfolio.holdings} />
           </div>
           <div className="lg:col-span-5 space-y-6 min-w-0">
-            {/* Finora Wealth Intelligence Insights (Deterministic vs AI clearly labelled) */}
-            <div className="glass-card p-6 animate-fade-in">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div>
-                  <h3 className="text-sm font-bold">AI Wealth Insights</h3>
-                  <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Verified deterministic metrics + Finora AI companion
-                  </p>
-                </div>
-                <span
-                  className="text-[9px] font-semibold px-2 py-0.5 rounded-full border"
-                  style={{
-                    background: "rgba(0, 201, 245, 0.12)",
-                    borderColor: "rgba(0, 201, 245, 0.3)",
-                    color: "#00C9F5",
-                  }}
-                >
-                  Verified Data
-                </span>
-              </div>
-              <ul className="space-y-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                {topHolding && (
-                  <li className="flex items-start gap-2">
-                    <span className="text-[#00C9F5] font-bold">•</span>
-                    <span>
-                      Top position: <strong>{topHolding.name}</strong> at{" "}
-                      <strong>{topHoldingPct}%</strong> of total portfolio (
-                      {formatInrCompact(topHolding.currentValue)}).
-                    </span>
-                  </li>
-                )}
-                <li className="flex items-start gap-2">
-                  <span className="text-[#F5B928] font-bold">•</span>
-                  <span>
-                    Uninvested paper cash: <strong>{formatInrCompact(portfolio.cashAvailable)}</strong>{" "}
-                    ({cashPct}% liquidity buffer).
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-[#00C9F5] font-bold">•</span>
-                  <span>
-                    Guardrail status:{" "}
-                    <strong>
-                      {breachesCount === 0
-                        ? "All deterministic concentration limits clear"
-                        : `${breachesCount} guardrail alert(s) require review`}
-                    </strong>
-                    .
-                  </span>
-                </li>
-              </ul>
-              {!isModeB && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    activateFullBody();
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="btn-secondary text-xs w-full mt-4 py-2"
-                >
-                  Ask Finora AI to Explain Portfolio
-                </button>
-              )}
-            </div>
-
+            <FinancialGoals goals={portfolio.goals} />
             <ActivityFeed activities={activities} />
           </div>
         </div>
@@ -460,7 +553,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Right-Hand AI Assistant & Full-Body 3D Robot Stage (Desktop Mode B) */}
+      {/* Signature Holographic Robot Stage + Integrated Assistant (Desktop Mode B) */}
       {showDockedAssistant && (
         <aside
           className="xl:col-span-4 space-y-4 sticky top-20"
@@ -482,17 +575,16 @@ export function Dashboard() {
             onHideRobot={() => returnToPeeking("minimize")}
           />
 
-          {/* Full-Body 3D Robot Stage on Glowing Holographic Pad */}
           <div
             className="glass-card p-3 flex flex-col items-center overflow-hidden"
             style={{
               background:
-                "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.16), rgba(6, 17, 47, 0.88))",
+                "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.16), rgba(6, 17, 47, 0.9))",
             }}
           >
             <div className="w-full flex items-center justify-between gap-2 px-1 mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C9F5]">
-                3D AI Companion · {robotState}
+                Finora Holographic Stage · {robotState}
               </span>
               {hologramMode && (
                 <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-[#00C9F5]/20 text-[#8DEEFF] border border-[#00C9F5]/40">
@@ -505,19 +597,16 @@ export function Dashboard() {
               {webglFallback ? (
                 <div className="w-full h-full flex flex-col items-center justify-center">
                   <img
-                    src="/assets/robot/front.png"
-                    alt="Finora AI Robot (2D Fallback)"
+                    src="/assets/robot/finora-v2/turnaround/front.png"
+                    alt="Finora AI Robot"
                     className="h-48 w-auto object-contain finora-robot-bob"
                   />
-                  <span className="text-[10px] text-[#8DEEFF] mt-1">
-                    WebGL unavailable — 2D fallback active
-                  </span>
                 </div>
               ) : (
                 <Suspense
                   fallback={
                     <div className="w-full h-full flex items-center justify-center text-xs text-[#8DEEFF]">
-                      Initializing 3D Finora Robot...
+                      Initializing Finora Stage...
                     </div>
                   }
                 >
