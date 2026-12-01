@@ -19,11 +19,13 @@ export type RobotAnimationClip =
   | "celebrate"
   | "hide";
 
+export type TurntableMode = "off" | "auto" | 0 | 45 | 90 | 180;
+
 interface ThreeRobotCanvasProps {
   clip: RobotAnimationClip;
   faceMood: RobotFaceMood;
   hologramMode?: boolean;
-  turntable?: boolean;
+  turntable?: TurntableMode;
   className?: string;
   onWebGLUnavailable?: () => void;
 }
@@ -32,7 +34,7 @@ export default function ThreeRobotCanvas({
   clip,
   faceMood,
   hologramMode = false,
-  turntable = false,
+  turntable = "off",
   className = "",
   onWebGLUnavailable,
 }: ThreeRobotCanvasProps) {
@@ -40,7 +42,7 @@ export default function ThreeRobotCanvas({
   const clipRef = useRef<RobotAnimationClip>(clip);
   const moodRef = useRef<RobotFaceMood>(faceMood);
   const hologramRef = useRef<boolean>(hologramMode);
-  const turntableRef = useRef<boolean>(turntable);
+  const turntableRef = useRef<TurntableMode>(turntable);
   const rigRef = useRef<ReturnType<typeof buildFinoraRobotRig> | null>(null);
   const clipStartRef = useRef<number>(0);
   const hoverRef = useRef<boolean>(false);
@@ -385,9 +387,18 @@ export default function ThreeRobotCanvas({
         // Ignore transient canvas errors
       }
 
-      // Apply smooth damped joint transforms
-      if (turntableRef.current) {
+      // Apply smooth damped joint transforms & independent 360° turntable
+      const tt = turntableRef.current;
+      if (tt === "auto") {
         rootRotY = elapsed * 0.9;
+      } else if (typeof tt === "number") {
+        rootRotY = THREE.MathUtils.degToRad(tt);
+      }
+
+      // Hologram scanning ring & floating particles animation
+      if (hologramRef.current && !reducedMotion) {
+        rig.holoScanRing.position.y = 0.2 + ((elapsed * 0.65) % 1.9);
+        rig.holoParticles.rotation.y = elapsed * 0.45;
       }
       rig.root.position.y = d(rig.root.position.y, rootY);
       rig.root.position.z = d(rig.root.position.z, rootZ, 6);

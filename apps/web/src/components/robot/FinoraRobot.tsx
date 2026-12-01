@@ -4,6 +4,7 @@ import { useFinancialContext } from "../../context/FinancialContextProvider";
 import { useRobotCompanion } from "../../context/RobotContext";
 import { ContextualExplanationCard } from "./ContextualExplanationCard";
 import { RobotAssistantPanel } from "./RobotAssistantPanel";
+import { RobotControlBar } from "./RobotControlBar";
 import { RobotLauncher } from "./RobotLauncher";
 import { mapStateTo3DClip } from "./useRobotStateMachine";
 
@@ -17,6 +18,8 @@ export function FinoraRobot() {
     isModeB,
     currentAnchor,
     viewportWidth,
+    hologramMode,
+    turntable,
     activateFullBody,
     returnToPeeking,
     restoreFromMinimized,
@@ -25,8 +28,6 @@ export function FinoraRobot() {
 
   const [tipOpen, setTipOpen] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
-  const [hologramMode, setHologramMode] = useState(false);
-  const [turntable, setTurntable] = useState(false);
 
   // On Desktop Dashboard ("/"), the docked right-hand Finora AI Assistant + 3D Robot stage
   // renders Mode B directly inside the 3-column command center when active.
@@ -83,79 +84,8 @@ export function FinoraRobot() {
               </Suspense>
             )}
           </div>
-          <div className="flex flex-wrap justify-center items-center gap-1 -mt-2 max-w-[240px]">
-            <button
-              type="button"
-              onClick={() => triggerGesture("GREETING", 2000)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
-              title="Wave"
-            >
-              Wave
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerGesture("THUMBS_UP", 2000)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
-              title="Thumbs Up"
-            >
-              Thumbs Up
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerGesture("POINTING", 2200)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#FFD86B] border border-[#F5B928]/35"
-              title="Point at chart"
-            >
-              Point
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerGesture("PRESENTING", 2400)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
-              title="Present"
-            >
-              Present
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerGesture("WALKING", 2200)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#8DEEFF] border border-[#00C9F5]/35"
-              title="Walk"
-            >
-              Walk
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerGesture("CELEBRATING", 2000)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#06112F]/90 text-[#FFD86B] border border-[#F5B928]/35"
-              title="Celebrate"
-            >
-              Celebrate
-            </button>
-            <button
-              type="button"
-              onClick={() => setHologramMode((v) => !v)}
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                hologramMode
-                  ? "bg-[#00C9F5] text-[#06112F] border-[#8DEEFF]"
-                  : "bg-[#06112F]/90 text-[#8DEEFF] border-[#00C9F5]/35"
-              }`}
-              title="Toggle Hologram Mode"
-            >
-              Holo
-            </button>
-            <button
-              type="button"
-              onClick={() => setTurntable((v) => !v)}
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                turntable
-                  ? "bg-[#087BEE] text-white border-[#00C9F5]"
-                  : "bg-[#06112F]/90 text-[#8DEEFF] border-[#00C9F5]/35"
-              }`}
-              title="Toggle 360° Turntable"
-            >
-              360°
-            </button>
+          <div className="w-[240px] -mt-1">
+            <RobotControlBar compact />
           </div>
         </div>
 

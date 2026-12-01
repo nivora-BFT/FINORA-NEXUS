@@ -122,8 +122,18 @@ export function createRobotFaceTexture() {
       drawCircleEye(lx, ey, 19, 6);
       drawCircleEye(rx, ey, 19, 6);
     } else if (mood === "listening") {
-      drawHappyArc(lx, ey, 21);
-      drawHappyArc(rx, ey, 21);
+      // Attentive alert eyes matching the Finora design board
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(lx, ey - 16);
+      ctx.lineTo(lx, ey + 10);
+      ctx.moveTo(rx, ey - 16);
+      ctx.lineTo(rx, ey + 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(lx, ey + 20, 4, 0, Math.PI * 2);
+      ctx.arc(rx, ey + 20, 4, 0, Math.PI * 2);
+      ctx.fill();
     } else if (mood === "winking") {
       drawHappyArc(lx, ey, 22);
       drawChevronEye(rx, ey, -1);
@@ -143,6 +153,8 @@ export function createRobotFaceTexture() {
     } else if (mood === "confused") {
       drawCircleEye(lx, ey + 2, 13, 4);
       drawSadArc(rx, ey + 2, 16);
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText("?", 206, 44);
     } else if (mood === "sad" || mood === "concerned") {
       drawSadArc(lx, ey + 4, 18);
       drawSadArc(rx, ey + 4, 18);

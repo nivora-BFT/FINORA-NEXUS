@@ -4,7 +4,10 @@ import {
   pickNextRobotAnchor,
   type RobotAnchor,
 } from "./robotAnchors";
-import type { RobotAnimationClip } from "./three/ThreeRobotCanvas";
+import type {
+  RobotAnimationClip,
+  TurntableMode,
+} from "./three/ThreeRobotCanvas";
 import type { RobotFaceMood } from "./three/robotFaceTexture";
 
 export type RobotState =
@@ -109,6 +112,8 @@ export function useRobotStateMachine() {
       return "PEEKING";
     }
   });
+  const [hologramMode, setHologramMode] = useState(false);
+  const [turntable, setTurntable] = useState<TurntableMode>("off");
   const timerRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
@@ -230,6 +235,10 @@ export function useRobotStateMachine() {
     isModeB,
     currentAnchor,
     viewportWidth,
+    hologramMode,
+    setHologramMode,
+    turntable,
+    setTurntable,
     activateFullBody,
     returnToPeeking,
     restoreFromMinimized,

@@ -31,6 +31,8 @@ export interface FinoraRobotRig {
   leftLeg: LegRig;
   rightLeg: LegRig;
   holoPad: THREE.Group;
+  holoScanRing: THREE.Mesh;
+  holoParticles: THREE.Points;
   contactShadow: THREE.Mesh;
   face: ReturnType<typeof createRobotFaceTexture>;
   setHologramMode: (enabled: boolean) => void;
@@ -231,6 +233,50 @@ export function buildFinoraRobotRig(): FinoraRobotRig {
   contactShadow.rotation.x = -Math.PI / 2;
   contactShadow.position.y = 0.022;
 
+  // Holographic Scanning Ring & Floating Particles (visible in Hologram Mode)
+  const holoScanRing = addMesh(
+    root,
+    new THREE.TorusGeometry(0.62, 0.012, 8, 48),
+    track(
+      new THREE.MeshBasicMaterial({
+        color: 0x8deeff,
+        transparent: true,
+        opacity: 0.72,
+      }),
+    ),
+  );
+  holoScanRing.rotation.x = Math.PI / 2;
+  holoScanRing.position.y = 0.8;
+  holoScanRing.visible = false;
+
+  const particleCount = 36;
+  const particlePositions = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    const angle = (i / particleCount) * Math.PI * 2;
+    const radius = 0.42 + (i % 5) * 0.08;
+    particlePositions[i * 3] = Math.cos(angle) * radius;
+    particlePositions[i * 3 + 1] = 0.1 + (i / particleCount) * 2.1;
+    particlePositions[i * 3 + 2] = Math.sin(angle) * radius;
+  }
+  const particleGeo = track(new THREE.BufferGeometry());
+  particleGeo.setAttribute(
+    "position",
+    new THREE.BufferAttribute(particlePositions, 3),
+  );
+  const holoParticles = new THREE.Points(
+    particleGeo,
+    track(
+      new THREE.PointsMaterial({
+        color: 0x8deeff,
+        size: 0.036,
+        transparent: true,
+        opacity: 0.85,
+      }),
+    ),
+  );
+  holoParticles.visible = false;
+  root.add(holoParticles);
+
   // Hips / Pelvis (feet rest cleanly at y = 0 when hips.y = 0.90)
   const hips = new THREE.Group();
   hips.position.y = 0.9;
@@ -344,11 +390,29 @@ export function buildFinoraRobotRig(): FinoraRobotRig {
 
   const headShell = addMesh(
     head,
-    new THREE.SphereGeometry(0.455, 36, 28),
+    new THREE.SphereGeometry(0.47, 36, 28),
     whiteCeramic,
     "white",
   );
-  headShell.scale.set(1.18, 0.91, 0.98);
+  headShell.scale.set(1.2, 0.92, 0.99);
+
+  // Sleek royal-blue top helmet crest & cyan brow light strip (from Design Board)
+  const helmetCrest = addMesh(
+    head,
+    new THREE.SphereGeometry(0.32, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    royalBlue,
+    "royal",
+  );
+  helmetCrest.scale.set(1.18, 0.56, 1.04);
+  helmetCrest.position.set(0, 0.25, -0.02);
+
+  const browStrip = addMesh(
+    head,
+    new THREE.TorusGeometry(0.39, 0.011, 8, 28, Math.PI * 0.65),
+    cyanGlow,
+  );
+  browStrip.rotation.set(Math.PI / 2 - 0.35, 0, Math.PI * 0.175);
+  browStrip.position.set(0, 0.23, 0.14);
 
   // Curved recessed visor bezel + curved digital face screen (looks sleek from 45° & 90°!)
   const visorBezel = addMesh(
@@ -627,6 +691,8 @@ export function buildFinoraRobotRig(): FinoraRobotRig {
     jointMeshes.forEach((m) => {
       m.material = enabled ? holoBlue : darkJoint;
     });
+    holoScanRing.visible = enabled;
+    holoParticles.visible = enabled;
   };
 
   return {
@@ -640,6 +706,8 @@ export function buildFinoraRobotRig(): FinoraRobotRig {
     leftLeg,
     rightLeg,
     holoPad,
+    holoScanRing,
+    holoParticles,
     contactShadow,
     face,
     setHologramMode,

@@ -21,6 +21,7 @@ import { PortfolioChart } from "../components/PortfolioChart";
 import { HoldingsTable } from "../components/HoldingsTable";
 import { ActivityFeed } from "../components/ActivityFeed";
 import { RobotAssistantPanel } from "../components/robot/RobotAssistantPanel";
+import { RobotControlBar } from "../components/robot/RobotControlBar";
 import { mapStateTo3DClip } from "../components/robot/useRobotStateMachine";
 import { useFinancialContext } from "../context/FinancialContextProvider";
 import { useRobotCompanion } from "../context/RobotContext";
@@ -41,14 +42,14 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
-  const [hologramMode, setHologramMode] = useState(false);
-  const [turntable, setTurntable] = useState(false);
 
   const { pageContext } = useFinancialContext();
   const {
     state: robotState,
     isModeB,
     viewportWidth,
+    hologramMode,
+    turntable,
     activateFullBody,
     returnToPeeking,
     triggerGesture,
@@ -392,76 +393,15 @@ export function Dashboard() {
                 "radial-gradient(circle at 50% 65%, rgba(0, 201, 245, 0.16), rgba(6, 17, 47, 0.88))",
             }}
           >
-            <div className="w-full flex flex-wrap items-center justify-between gap-1.5 px-1 mb-1">
+            <div className="w-full flex items-center justify-between gap-2 px-1 mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C9F5]">
                 3D AI Companion · {robotState}
               </span>
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("GREETING", 2000)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
-                >
-                  Wave
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("THUMBS_UP", 2000)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
-                >
-                  Thumbs Up
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("POINTING", 2200)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#FFD86B] border border-[#F5B928]/30"
-                >
-                  Point
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("WALKING", 2200)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
-                >
-                  Walk
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("PRESENTING", 2400)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#8DEEFF] border border-[#00C9F5]/30"
-                >
-                  Present
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerGesture("CELEBRATING", 2000)}
-                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#071B49] text-[#FFD86B] border border-[#F5B928]/30"
-                >
-                  Celebrate
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHologramMode((v) => !v)}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                    hologramMode
-                      ? "bg-[#00C9F5] text-[#06112F] border-[#8DEEFF]"
-                      : "bg-[#071B49] text-[#8DEEFF] border-[#00C9F5]/30"
-                  }`}
-                >
-                  Holo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTurntable((v) => !v)}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                    turntable
-                      ? "bg-[#087BEE] text-white border-[#00C9F5]"
-                      : "bg-[#071B49] text-[#8DEEFF] border-[#00C9F5]/30"
-                  }`}
-                >
-                  360°
-                </button>
-              </div>
+              {hologramMode && (
+                <span className="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-[#00C9F5]/20 text-[#8DEEFF] border border-[#00C9F5]/40">
+                  Hologram
+                </span>
+              )}
             </div>
 
             <div className="w-full h-80">
@@ -493,6 +433,10 @@ export function Dashboard() {
                   />
                 </Suspense>
               )}
+            </div>
+
+            <div className="w-full pt-2 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+              <RobotControlBar />
             </div>
           </div>
         </aside>
