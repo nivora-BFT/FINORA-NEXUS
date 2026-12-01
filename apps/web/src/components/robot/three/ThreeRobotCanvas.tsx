@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import {
   DANCE_SEQUENCE,
   ROBOT_SPRITE_MAP,
-  TURNAROUND_SPRITES,
   WALK_SEQUENCE,
+  getTurnaroundSprite,
 } from "../robotAssets";
 import type { RobotFaceMood } from "./robotFaceTexture";
 
@@ -64,9 +64,10 @@ export default function ThreeRobotCanvas({
       setSeqIndex(0);
       return;
     }
+    const len = clip === "dance" ? DANCE_SEQUENCE.length : WALK_SEQUENCE.length;
     const id = window.setInterval(
-      () => setSeqIndex((i) => (i + 1) % 3),
-      clip === "dance" ? 420 : 380,
+      () => setSeqIndex((i) => (i + 1) % len),
+      clip === "dance" ? 380 : 360,
     );
     return () => window.clearInterval(id);
   }, [clip, reducedMotion]);
@@ -90,10 +91,10 @@ export default function ThreeRobotCanvas({
 
   if (turntable === "auto") {
     const angle = TURN_ANGLES[turnIndex];
-    spriteSrc = TURNAROUND_SPRITES[angle] ?? ROBOT_SPRITE_MAP.idle.src;
+    spriteSrc = getTurnaroundSprite(angle);
     spriteAlt = `Finora AI (${angle}°)`;
   } else if (typeof turntable === "number") {
-    spriteSrc = TURNAROUND_SPRITES[turntable] ?? ROBOT_SPRITE_MAP.idle.src;
+    spriteSrc = getTurnaroundSprite(turntable);
     spriteAlt = `Finora AI (${turntable}°)`;
   } else if (clip === "dance") {
     spriteSrc = DANCE_SEQUENCE[seqIndex % DANCE_SEQUENCE.length];
@@ -101,8 +102,11 @@ export default function ThreeRobotCanvas({
   } else if (clip === "walk") {
     spriteSrc = WALK_SEQUENCE[seqIndex % WALK_SEQUENCE.length];
     spriteAlt = "Finora AI Walking";
-  } else if (clip === "wave" || clip === "appear") {
+  } else if (clip === "appear") {
     spriteSrc = ROBOT_SPRITE_MAP.greeting.src;
+    spriteAlt = "Finora AI Appearing";
+  } else if (clip === "wave") {
+    spriteSrc = ROBOT_SPRITE_MAP.waving.src;
     spriteAlt = "Finora AI Waving";
   } else if (clip === "point") {
     spriteSrc = ROBOT_SPRITE_MAP.pointing.src;
@@ -156,9 +160,10 @@ export default function ThreeRobotCanvas({
 
       {/* Character Sprite */}
       <img
+        key={spriteSrc}
         src={spriteSrc}
         alt={spriteAlt}
-        className={`relative z-10 max-h-[84%] w-auto object-contain transition-all duration-300 ${
+        className={`relative z-10 max-h-[84%] w-auto object-contain transition-all duration-300 animate-fade-in ${
           reducedMotion ? "" : "finora-robot-bob"
         }`}
         style={{

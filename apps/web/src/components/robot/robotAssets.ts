@@ -14,6 +14,7 @@ export type RobotSpriteKey =
   | "heart-eyes"
   | "star-eyes"
   | "heart-hands"
+  | "waving"
   | "dancing"
   | "dancing-1"
   | "running"
@@ -53,6 +54,7 @@ export const ROBOT_SPRITE_MAP: Record<
   pointing: { src: `${V2}/gestures/pointing.png`, label: "Guiding", isFullBody: false },
   victory: { src: `${V2}/gestures/victory.png`, label: "Victory", isFullBody: true },
   presenting: { src: `${V2}/gestures/presenting.png`, label: "Presenting", isFullBody: true },
+  waving: { src: `${V2}/gestures/waving.png`, label: "Waving", isFullBody: false },
   "heart-hands": { src: `${V2}/gestures/heart-hands.png`, label: "Thankful", isFullBody: false },
   dancing: { src: `${V2}/actions/dancing.png`, label: "Dancing", isFullBody: true },
   "dancing-1": { src: `${V2}/actions/dancing-1.png`, label: "Dancing", isFullBody: true },
@@ -80,6 +82,7 @@ export const DANCE_SEQUENCE = [
   `${V2}/actions/dancing-1.png`,
   `${V2}/actions/dancing.png`,
   `${V2}/actions/cheering.png`,
+  `${V2}/gestures/victory.png`,
 ];
 
 export const WALK_SEQUENCE = [
@@ -87,3 +90,7 @@ export const WALK_SEQUENCE = [
   `${V2}/turnaround/front.png`,
   `${V2}/actions/running.png`,
 ];
+
+export function getTurnaroundSprite(angle: number): string {
+  return TURNAROUND_SPRITES[angle] ?? ROBOT_SPRITE_MAP.idle.src;
+}
