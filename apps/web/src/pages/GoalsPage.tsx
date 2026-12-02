@@ -142,8 +142,8 @@ export function GoalsPage() {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse" aria-busy="true">
-        <div className="h-32 rounded-2xl bg-gray-200/70" />
-        <div className="h-64 rounded-2xl bg-gray-200/70" />
+        <div className="h-32 rounded-2xl border border-[#00C9F5]/15 bg-[#0B1F52]/55" />
+        <div className="h-64 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60" />
       </div>
     );
   }
@@ -151,14 +151,24 @@ export function GoalsPage() {
   if (error) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load goals</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load goals
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void loadGoals()} className="btn-primary text-xs">
           Retry
         </button>
       </div>
     );
   }
+
+  const inputStyle = {
+    background: "var(--bg-input)",
+    borderColor: "var(--border-subtle)",
+    color: "var(--text-primary)",
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -167,23 +177,27 @@ export function GoalsPage() {
           role="alert"
           className={`rounded-xl border px-4 py-3 text-xs font-medium ${
             feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-800"
+              ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+              : "border-rose-400/35 bg-rose-500/12 text-rose-200"
           }`}
         >
           {feedback.message}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         {/* Create Goal Form */}
-        <div className="lg:col-span-2 glass-card p-6">
-          <h2 className="text-sm font-bold text-gray-900 mb-4">
+        <div className="lg:col-span-2 min-w-0 glass-card p-6">
+          <h2 className="text-sm font-bold mb-4" style={{ color: "var(--text-primary)" }}>
             Create Financial Goal
           </h2>
           <form onSubmit={(e) => void handleCreate(e)} className="space-y-3.5">
             <div>
-              <label htmlFor="goal-name" className="block text-[11px] font-semibold text-gray-600 mb-1">
+              <label
+                htmlFor="goal-name"
+                className="block text-[11px] font-semibold mb-1"
+                style={{ color: "var(--text-muted)" }}
+              >
                 Goal Name
               </label>
               <input
@@ -192,13 +206,18 @@ export function GoalsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g., Child Education Fund"
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                style={inputStyle}
               />
             </div>
 
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <label htmlFor="goal-icon" className="block text-[11px] font-semibold text-gray-600 mb-1">
+                <label
+                  htmlFor="goal-icon"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   Icon
                 </label>
                 <input
@@ -206,11 +225,16 @@ export function GoalsPage() {
                   type="text"
                   value={icon}
                   onChange={(e) => setIcon(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
                 />
               </div>
               <div className="col-span-2">
-                <label htmlFor="goal-date" className="block text-[11px] font-semibold text-gray-600 mb-1">
+                <label
+                  htmlFor="goal-date"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   Target Date
                 </label>
                 <input
@@ -218,14 +242,19 @@ export function GoalsPage() {
                   type="date"
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="goal-target" className="block text-[11px] font-semibold text-gray-600 mb-1">
+                <label
+                  htmlFor="goal-target"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   Target Amount (₹)
                 </label>
                 <input
@@ -236,11 +265,16 @@ export function GoalsPage() {
                   value={targetAmount}
                   onChange={(e) => setTargetAmount(e.target.value)}
                   placeholder="500000"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                 />
               </div>
               <div>
-                <label htmlFor="goal-current" className="block text-[11px] font-semibold text-gray-600 mb-1">
+                <label
+                  htmlFor="goal-current"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   Current Amount (₹)
                 </label>
                 <input
@@ -250,7 +284,8 @@ export function GoalsPage() {
                   step="any"
                   value={currentAmount}
                   onChange={(e) => setCurrentAmount(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                 />
               </div>
             </div>
@@ -266,17 +301,17 @@ export function GoalsPage() {
         </div>
 
         {/* Goals List */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className="lg:col-span-3 min-w-0 space-y-4">
           {editingGoal && (
-            <div className="glass-card p-6 border-2 border-finora-blue/40">
+            <div className="glass-card p-6 border border-[#00C9F5]/45">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-gray-900">
+                <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                   Edit Goal: {editingGoal.name}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingGoal(null)}
-                  className="text-xs text-gray-500 hover:text-gray-800"
+                  className="text-xs font-semibold text-[#8DEEFF] hover:text-white"
                 >
                   Close
                 </button>
@@ -286,13 +321,15 @@ export function GoalsPage() {
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
                   aria-label="Edit goal name"
                 />
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as FinancialGoal["status"])}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
                   aria-label="Edit goal status"
                 >
                   <option value="active">Active</option>
@@ -305,7 +342,8 @@ export function GoalsPage() {
                   step="any"
                   value={editTarget}
                   onChange={(e) => setEditTarget(e.target.value)}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                   aria-label="Edit target amount"
                 />
                 <input
@@ -314,14 +352,16 @@ export function GoalsPage() {
                   step="any"
                   value={editCurrent}
                   onChange={(e) => setEditCurrent(e.target.value)}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                   aria-label="Edit current amount"
                 />
                 <input
                   type="date"
                   value={editDate}
                   onChange={(e) => setEditDate(e.target.value)}
-                  className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                   aria-label="Edit target date"
                 />
                 <button
@@ -337,64 +377,90 @@ export function GoalsPage() {
 
           <div className="glass-card p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-gray-900">
+              <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                 Persisted Financial Goals
               </h2>
-              <span className="text-[11px] text-gray-500">{goals.length} goals</span>
+              <span className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                {goals.length} goals
+              </span>
             </div>
 
             {goals.length === 0 ? (
-              <p className="text-xs text-gray-500 py-8 text-center">
+              <p className="text-xs py-8 text-center" style={{ color: "var(--text-muted)" }}>
                 No financial goals yet. Create your first goal on the left.
               </p>
             ) : (
               <div className="space-y-4">
-                {goals.map((goal) => (
-                  <div
-                    key={goal.id}
-                    className="rounded-xl border border-gray-200/80 bg-white/60 p-4 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xl">{goal.icon}</span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-gray-900">
-                              {goal.name}
+                {goals.map((goal) => {
+                  const statusBadgeCls =
+                    goal.status === "completed"
+                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                      : goal.status === "paused"
+                        ? "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35"
+                        : "bg-[#00C9F5]/14 text-[#8DEEFF] border-[#00C9F5]/35";
+
+                  return (
+                    <div
+                      key={goal.id}
+                      className="rounded-xl border p-4 space-y-2.5 transition-colors hover:border-[#00C9F5]/35"
+                      style={{
+                        background: "var(--bg-surface-subtle)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-xl flex-shrink-0">{goal.icon}</span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p
+                                className="text-xs font-bold truncate"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {goal.name}
+                              </p>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-semibold ${statusBadgeCls}`}
+                              >
+                                {goal.status}
+                              </span>
+                            </div>
+                            <p
+                              className="text-[11px] mt-0.5 tabular-nums"
+                              style={{ color: "var(--text-muted)" }}
+                            >
+                              Target: {formatInrExact(goal.targetAmount)} · Due {goal.targetDate}
                             </p>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 uppercase font-semibold">
-                              {goal.status}
-                            </span>
                           </div>
-                          <p className="text-[11px] text-gray-500">
-                            Target: {formatInrExact(goal.targetAmount)} · Due {goal.targetDate}
-                          </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(goal)}
+                          className="text-[11px] font-semibold text-[#00C9F5] hover:text-[#8DEEFF] hover:underline flex-shrink-0"
+                        >
+                          Edit
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => startEdit(goal)}
-                        className="text-[11px] font-semibold text-finora-blue hover:underline"
-                      >
-                        Edit
-                      </button>
-                    </div>
 
-                    <div className="progress-track">
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill bg-gradient-to-r from-[#087BEE] to-[#00C9F5]"
+                          style={{ width: `${Math.min(goal.progressPct, 100)}%` }}
+                        />
+                      </div>
+
                       <div
-                        className="progress-fill bg-gradient-to-r from-finora-emerald to-finora-blue"
-                        style={{ width: `${Math.min(goal.progressPct, 100)}%` }}
-                      />
+                        className="flex justify-between text-[11px] tabular-nums"
+                        style={{ color: "var(--text-muted)" }}
+                      >
+                        <span>Saved: {formatInrCompact(goal.currentAmount)}</span>
+                        <span className="font-bold text-[#8DEEFF]">
+                          {goal.progressPct}%
+                        </span>
+                      </div>
                     </div>
-
-                    <div className="flex justify-between text-[11px] text-gray-600">
-                      <span>Saved: {formatInrCompact(goal.currentAmount)}</span>
-                      <span className="font-bold text-finora-emerald">
-                        {goal.progressPct}%
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
