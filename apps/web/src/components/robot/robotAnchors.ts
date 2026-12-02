@@ -89,27 +89,27 @@ export function getSafeRobotAnchors(viewportWidth: number): RobotAnchor[] {
     ];
   }
 
-  // Mobile (< 640px)
+  // Mobile (< 640px): tucked cleanly into safe-area bottom corner so it never occludes card buttons
   return [
     {
       id: "mobile-right-lower",
       label: "Lower Right",
       orientation: "peek-from-right",
-      style: { bottom: "76px", right: "0px" },
+      style: { bottom: "calc(10px + env(safe-area-inset-bottom, 0px))", right: "0px" },
       zIndex: 35,
     },
     {
       id: "mobile-right-mid",
       label: "Mid Right",
       orientation: "peek-from-right",
-      style: { top: "54%", right: "0px" },
+      style: { bottom: "calc(18px + env(safe-area-inset-bottom, 0px))", right: "0px" },
       zIndex: 35,
     },
     {
       id: "mobile-left-lower",
       label: "Lower Left",
       orientation: "peek-from-left",
-      style: { bottom: "84px", left: "-8px" },
+      style: { bottom: "calc(10px + env(safe-area-inset-bottom, 0px))", left: "-8px" },
       zIndex: 35,
     },
   ];

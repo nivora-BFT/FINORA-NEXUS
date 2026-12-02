@@ -65,7 +65,7 @@ export function StatCard({
 
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xl sm:text-2xl font-extrabold tracking-tight" style={{ color: "var(--text-primary)" }}>
+          <p className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums" style={{ color: "var(--text-primary)" }}>
             {value}
           </p>
           {change && (

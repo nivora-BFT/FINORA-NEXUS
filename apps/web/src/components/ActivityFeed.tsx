@@ -12,15 +12,17 @@ export function ActivityFeed({ activities }: { activities: PortfolioActivity[] }
     <div className="glass-card p-6 animate-fade-in">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="text-sm font-bold text-gray-900">Recent Activity</h3>
-          <p className="text-[11px] text-gray-500 mt-0.5">
-            Persisted audit & ledger events
+          <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+            Recent Activity
+          </h3>
+          <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+            Persisted audit &amp; ledger events
           </p>
         </div>
       </div>
 
       {activities.length === 0 ? (
-        <p className="text-xs text-gray-500 py-8 text-center">
+        <p className="text-xs py-8 text-center" style={{ color: "var(--text-muted)" }}>
           No portfolio activity recorded yet.
         </p>
       ) : (
@@ -41,12 +43,17 @@ export function ActivityFeed({ activities }: { activities: PortfolioActivity[] }
                 {ACTIVITY_ICONS[item.activityType] || "📋"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-gray-900">
+                <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
                   {item.title}
                 </p>
-                <p className="text-[11px] text-gray-500 truncate">{item.description}</p>
+                <p className="text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+                  {item.description}
+                </p>
               </div>
-              <span className="text-[10px] text-gray-400 flex-shrink-0">
+              <span
+                className="text-[10px] flex-shrink-0 tabular-nums"
+                style={{ color: "var(--text-muted)" }}
+              >
                 {new Date(item.createdAt).toLocaleDateString("en-IN", {
                   day: "numeric",
                   month: "short",

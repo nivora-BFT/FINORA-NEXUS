@@ -51,9 +51,17 @@ const AuthPage = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="space-y-4 animate-pulse" aria-busy="true">
-      <div className="h-16 rounded-2xl bg-gray-200/70" />
-      <div className="h-64 rounded-2xl bg-gray-200/70" />
+    <div className="space-y-5 animate-fade-in" aria-busy="true">
+      <div className="glass-card p-5 flex items-center justify-between border-[#00C9F5]/20">
+        <div className="space-y-2 w-1/2">
+          <div className="h-3 w-28 rounded bg-[#00C9F5]/20 animate-pulse" />
+          <div className="h-6 w-52 rounded-lg bg-[#0B1F52]/80 animate-pulse" />
+        </div>
+        <span className="text-[11px] font-semibold text-[#8DEEFF] tracking-wide">
+          Loading module...
+        </span>
+      </div>
+      <div className="h-64 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60 animate-pulse" />
     </div>
   );
 }

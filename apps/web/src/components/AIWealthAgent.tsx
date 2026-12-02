@@ -21,7 +21,7 @@ export function AIWealthAgent() {
 
       <div className="relative z-10">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-finora-blue to-finora-violet flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0757C8] to-[#00C9F5] flex items-center justify-center shadow-sm">
             <span className="text-lg">🤖</span>
           </div>
           <div>
@@ -29,10 +29,10 @@ export function AIWealthAgent() {
             <div className="flex items-center gap-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  connected ? "bg-finora-emerald" : "bg-amber-400"
+                  connected ? "bg-[#00C9F5]" : "bg-[#F5B928]"
                 }`}
               />
-              <span className="text-[10px] text-gray-300">
+              <span className="text-[10px] text-[#8FA6CF]">
                 {connected
                   ? `Connected · ${status?.provider} (${status?.model})`
                   : status?.reason || "Offline / Unavailable"}
@@ -41,7 +41,7 @@ export function AIWealthAgent() {
           </div>
         </div>
 
-        <p className="text-xs text-gray-300 leading-relaxed mb-4">
+        <p className="text-xs text-[#D4E4FF] leading-relaxed mb-4">
           Grounded exclusively on your PostgreSQL portfolio, goals, and
           deterministic quant metrics via local Ollama — ₹0 cost, 100% private.
         </p>

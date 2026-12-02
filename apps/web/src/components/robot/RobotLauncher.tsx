@@ -8,7 +8,7 @@ export function RobotLauncher({ onRestore }: RobotLauncherProps) {
       type="button"
       onClick={onRestore}
       aria-label="Show Finora AI Companion"
-      className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-white border shadow-xl transition-transform hover:scale-105"
+      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-40 inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-white border shadow-xl transition-transform hover:scale-105"
       style={{
         background: "linear-gradient(135deg, #06112F 0%, #0757C8 100%)",
         borderColor: "rgba(0, 201, 245, 0.45)",

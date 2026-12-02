@@ -43,17 +43,39 @@ export function FinoraRobot() {
     return null;
   }
 
-  // MODE B: Active Full-Body 3D Robot + Assistant Panel (floating drawer on non-dashboard or <1280px)
+  // MODE B: Active Full-Body 3D Robot + Assistant Panel
   if (isModeB) {
     if (isDashboardDesktop) {
       // Rendered inside Dashboard's dedicated right-hand AI Command Column
       return null;
     }
 
+    // On Dashboard (<1280px), Dashboard already renders the dedicated AI Companion Stage,
+    // so only render the floating chat panel without duplicating the robot stage or controls.
+    if (pathname === "/") {
+      return (
+        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 left-4 sm:left-auto z-50 flex justify-end pointer-events-auto">
+          <RobotAssistantPanel
+            pageContext={pageContext}
+            onStateChange={(next) => {
+              if (next === "listening") triggerGesture("LISTENING");
+              else if (next === "thinking") triggerGesture("THINKING");
+              else if (next === "pointing") triggerGesture("POINTING", 2600);
+              else if (next === "speaking") triggerGesture("SPEAKING", 3500);
+              else if (next === "offline") triggerGesture("OFFLINE");
+              else triggerGesture("IDLE");
+            }}
+            onClose={() => returnToPeeking("repeek")}
+            onHideRobot={() => returnToPeeking("minimize")}
+          />
+        </div>
+      );
+    }
+
     const { clip, mood } = mapStateTo3DClip(state);
 
     return (
-      <div className="fixed bottom-4 right-4 z-50 flex items-end gap-2 pointer-events-none">
+      <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-50 flex items-end gap-2 pointer-events-none">
         {/* Full-Body 3D Robot standing on holographic pad beside the panel */}
         <div
           className="hidden sm:flex flex-col items-center pointer-events-auto relative"
@@ -200,7 +222,7 @@ export function FinoraRobot() {
             src="/assets/robot/peeking-left.png"
             alt="Finora AI Robot Peeking"
             className={`${
-              isMobile ? "h-24" : "h-32 sm:h-36"
+              isMobile ? "h-20" : "h-32 sm:h-36"
             } w-auto object-contain finora-robot-peek-idle drop-shadow-[0_10px_24px_rgba(0,201,245,0.28)] ${
               isRightPeek ? "" : "-scale-x-100"
             }`}

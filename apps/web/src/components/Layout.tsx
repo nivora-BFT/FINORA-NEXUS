@@ -148,7 +148,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {/* Search stocks & funds */}
               <form
                 onSubmit={handleSearch}
-                className="hidden md:flex items-center gap-2 rounded-xl px-3 py-1.5 border w-52 xl:w-72 transition-colors focus-within:border-[#00C9F5]"
+                className="hidden md:flex items-center gap-2 rounded-xl px-3 py-1.5 border w-44 xl:w-72 transition-colors focus-within:border-[#00C9F5]"
                 style={{
                   background: "var(--bg-input)",
                   borderColor: "var(--border-subtle)",
