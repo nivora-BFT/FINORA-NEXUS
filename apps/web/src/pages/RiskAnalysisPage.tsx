@@ -16,7 +16,10 @@ export function RiskAnalysisPage() {
   const [maxSingle, setMaxSingle] = useState("35");
   const [minCash, setMinCash] = useState("5");
   const [maxEquity, setMaxEquity] = useState("75");
+  const [savingLimits, setSavingLimits] = useState(false);
+  const [recordingSnapshot, setRecordingSnapshot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -40,32 +43,89 @@ export function RiskAnalysisPage() {
 
   const handleSaveLimits = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingLimits) return;
     setNotice(null);
-    await updateRiskLimits({
-      maxSingleHoldingPct: Number(maxSingle),
-      minCashPct: Number(minCash),
-      maxEquityPct: Number(maxEquity),
-    });
-    setNotice("Risk limits updated and logged to audit trail.");
-    await load();
+    setActionError(null);
+
+    const nextMaxSingle = Number(maxSingle);
+    const nextMinCash = Number(minCash);
+    const nextMaxEquity = Number(maxEquity);
+    if (
+      !Number.isFinite(nextMaxSingle) ||
+      !Number.isFinite(nextMinCash) ||
+      !Number.isFinite(nextMaxEquity) ||
+      nextMaxSingle < 0 ||
+      nextMaxSingle > 100 ||
+      nextMinCash < 0 ||
+      nextMinCash > 100 ||
+      nextMaxEquity < 0 ||
+      nextMaxEquity > 100
+    ) {
+      setActionError("Risk limits must be valid percentages between 0 and 100.");
+      return;
+    }
+
+    setSavingLimits(true);
+    try {
+      await updateRiskLimits({
+        maxSingleHoldingPct: nextMaxSingle,
+        minCashPct: nextMinCash,
+        maxEquityPct: nextMaxEquity,
+      });
+      setNotice("Risk limits updated and logged to audit trail.");
+      await load();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to update risk limits.",
+      );
+    } finally {
+      setSavingLimits(false);
+    }
   };
 
   const handleSnapshot = async () => {
+    if (recordingSnapshot) return;
     setNotice(null);
-    await recordRiskSnapshot();
-    setNotice("Point-in-time risk snapshot recorded.");
-    await load();
+    setActionError(null);
+    setRecordingSnapshot(true);
+    try {
+      await recordRiskSnapshot();
+      setNotice("Point-in-time risk snapshot recorded.");
+      await load();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to record risk snapshot.",
+      );
+    } finally {
+      setRecordingSnapshot(false);
+    }
   };
 
   if (loading) {
-    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
+    return (
+      <div className="space-y-4 animate-pulse" aria-busy="true">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-28 rounded-2xl border border-[#00C9F5]/15 bg-[#0B1F52]/55"
+            />
+          ))}
+        </div>
+        <div className="h-72 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60" />
+      </div>
+    );
   }
 
   if (error || !report) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load Risk Report</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load Risk Report
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void load()} className="btn-primary text-xs">
           Retry
         </button>
@@ -76,13 +136,25 @@ export function RiskAnalysisPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200"
+        >
           {notice}
         </div>
       )}
 
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200"
+        >
+          {actionError}
+        </div>
+      )}
+
       {report.breaches.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 space-y-1">
+        <div className="rounded-xl border border-[#F5B928]/35 bg-[#F5B928]/12 px-4 py-3 text-xs text-[#FFD86B] space-y-1">
           <p className="font-bold">Risk Limit Breaches Detected:</p>
           {report.breaches.map((b) => (
             <p key={b}>• {b}</p>
@@ -96,75 +168,116 @@ export function RiskAnalysisPage() {
           value={`${report.metrics.largestHoldingPct}%`}
           change={report.metrics.largestHoldingTicker || "None"}
           icon="🎯"
-          iconBg="#dbeafe"
-          iconColor="#3b82f6"
+          iconBg="rgba(0, 201, 245, 0.14)"
+          iconColor="#00C9F5"
         />
         <StatCard
           label="Top 3 Concentration"
           value={`${report.metrics.top3Pct}%`}
           change={`HHI: ${report.metrics.hhiScore}`}
           icon="📊"
-          iconBg="#ede9fe"
-          iconColor="#8b5cf6"
+          iconBg="rgba(8, 123, 238, 0.16)"
+          iconColor="#8DEEFF"
         />
         <StatCard
           label="Cash Allocation"
           value={`${report.metrics.cashPct}%`}
           change={`Equity/MF: ${report.metrics.equityExposurePct}%`}
           icon="💵"
-          iconBg="#d1fae5"
-          iconColor="#10b981"
+          iconBg="rgba(16, 185, 129, 0.14)"
+          iconColor="#34d399"
         />
         <StatCard
           label="Stale / Unavailable Feeds"
           value={`${report.dataSufficiency.staleOrUnavailableHoldingFeeds}`}
           change={`Verified obs: ${report.dataSufficiency.observationCount}`}
           icon="🛡️"
-          iconBg="#fef3c7"
-          iconColor="#f59e0b"
+          iconBg="rgba(245, 185, 40, 0.14)"
+          iconColor="#F5B928"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Stress Tests */}
-        <div className="glass-card p-6 space-y-3">
+        <div className="glass-card p-6 space-y-3 min-w-0">
           <div>
-            <h2 className="text-sm font-bold text-gray-900">
+            <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
               Deterministic Stress Tests
             </h2>
-            <p className="text-[11px] text-gray-500">{report.methodology}</p>
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              {report.methodology}
+            </p>
           </div>
           {report.stressTests.map((st) => (
-            <div key={st.name} className="rounded-xl border border-gray-200 p-3 text-xs">
-              <div className="flex justify-between font-bold">
-                <span>{st.name}</span>
-                <span className="text-red-600">
+            <div
+              key={st.name}
+              className="rounded-xl border p-3 text-xs"
+              style={{
+                background: "var(--bg-surface-subtle)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <div className="flex justify-between gap-2 font-bold">
+                <span style={{ color: "var(--text-primary)" }}>{st.name}</span>
+                <span className="text-rose-400 tabular-nums whitespace-nowrap">
                   {formatInrExact(st.impactInr)} ({st.impactPct}%)
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 mt-1">{st.assumptions}</p>
+              <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>
+                {st.assumptions}
+              </p>
             </div>
           ))}
         </div>
 
         {/* Liquidity & Unavailable Historical Metrics */}
-        <div className="glass-card p-6 space-y-4">
+        <div className="glass-card p-6 space-y-4 min-w-0">
           <div>
-            <h2 className="text-sm font-bold text-gray-900">
-              Liquidity & Data Sufficiency
+            <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+              Liquidity &amp; Data Sufficiency
             </h2>
             <div className="grid grid-cols-3 gap-2 mt-2 text-xs">
-              <div className="rounded-xl bg-gray-50 p-2.5">
-                <p className="text-[10px] text-gray-500">Immediate Cash</p>
-                <p className="font-bold">{report.metrics.liquidity.immediateCashPct}%</p>
+              <div
+                className="rounded-xl border p-2.5"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Immediate Cash
+                </p>
+                <p className="font-bold tabular-nums mt-0.5" style={{ color: "var(--text-primary)" }}>
+                  {report.metrics.liquidity.immediateCashPct}%
+                </p>
               </div>
-              <div className="rounded-xl bg-gray-50 p-2.5">
-                <p className="text-[10px] text-gray-500">Marketable</p>
-                <p className="font-bold">{report.metrics.liquidity.nearTermMarketablePct}%</p>
+              <div
+                className="rounded-xl border p-2.5"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Marketable
+                </p>
+                <p className="font-bold tabular-nums mt-0.5" style={{ color: "var(--text-primary)" }}>
+                  {report.metrics.liquidity.nearTermMarketablePct}%
+                </p>
               </div>
-              <div className="rounded-xl bg-gray-50 p-2.5">
-                <p className="text-[10px] text-gray-500">Locked / PPF</p>
-                <p className="font-bold">{report.metrics.liquidity.lockedOrIlliquidPct}%</p>
+              <div
+                className="rounded-xl border p-2.5"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                  Locked / PPF
+                </p>
+                <p className="font-bold tabular-nums mt-0.5" style={{ color: "var(--text-primary)" }}>
+                  {report.metrics.liquidity.lockedOrIlliquidPct}%
+                </p>
               </div>
             </div>
           </div>
@@ -181,13 +294,19 @@ export function RiskAnalysisPage() {
             ].map((m) => (
               <div
                 key={m.name}
-                className="flex justify-between items-center rounded-xl bg-gray-50 border border-gray-200 px-3 py-2"
+                className="flex justify-between items-center gap-2 rounded-xl border px-3 py-2"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                }}
               >
-                <span className="font-semibold text-gray-800">{m.name}</span>
+                <span className="font-semibold" style={{ color: "var(--text-secondary)" }}>
+                  {m.name}
+                </span>
                 {m.val !== null ? (
-                  <span className="font-bold text-finora-emerald">{m.val}%</span>
+                  <span className="font-bold text-[#34d399] tabular-nums">{m.val}%</span>
                 ) : (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#8FA6CF]/25 bg-[#071B49]/70 text-[#8FA6CF]">
                     Unavailable (no verified history)
                   </span>
                 )}
@@ -199,59 +318,111 @@ export function RiskAnalysisPage() {
 
       {/* Configurable Risk Limits & Snapshots */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="glass-card p-6 space-y-3">
-          <h3 className="text-sm font-bold text-gray-900">Configurable Risk Limits</h3>
-          <form onSubmit={(e) => void handleSaveLimits(e)} className="grid grid-cols-3 gap-3 text-xs">
+        <div className="glass-card p-6 space-y-3 min-w-0">
+          <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+            Configurable Risk Limits
+          </h3>
+          <form onSubmit={(e) => void handleSaveLimits(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div>
-              <label className="block text-[10px] text-gray-500 mb-1">Max Single (%)</label>
+              <label className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>
+                Max Single (%)
+              </label>
               <input
                 type="number"
+                min={0}
+                max={100}
+                step="any"
                 value={maxSingle}
                 onChange={(e) => setMaxSingle(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+                disabled={savingLimits}
+                className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5] tabular-nums disabled:opacity-60"
+                style={{
+                  background: "var(--bg-input)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
               />
             </div>
             <div>
-              <label className="block text-[10px] text-gray-500 mb-1">Min Cash (%)</label>
+              <label className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>
+                Min Cash (%)
+              </label>
               <input
                 type="number"
+                min={0}
+                max={100}
+                step="any"
                 value={minCash}
                 onChange={(e) => setMinCash(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+                disabled={savingLimits}
+                className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5] tabular-nums disabled:opacity-60"
+                style={{
+                  background: "var(--bg-input)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
               />
             </div>
             <div>
-              <label className="block text-[10px] text-gray-500 mb-1">Max Equity (%)</label>
+              <label className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>
+                Max Equity (%)
+              </label>
               <input
                 type="number"
+                min={0}
+                max={100}
+                step="any"
                 value={maxEquity}
                 onChange={(e) => setMaxEquity(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+                disabled={savingLimits}
+                className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5] tabular-nums disabled:opacity-60"
+                style={{
+                  background: "var(--bg-input)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
               />
             </div>
-            <button type="submit" className="col-span-3 btn-primary text-xs py-2">
-              Save Risk Limits
+            <button
+              type="submit"
+              disabled={savingLimits}
+              className="sm:col-span-3 btn-primary text-xs py-2 disabled:opacity-60"
+            >
+              {savingLimits ? "Saving Risk Limits..." : "Save Risk Limits"}
             </button>
           </form>
         </div>
 
-        <div className="glass-card p-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-gray-900">Historical Risk Snapshots</h3>
-            <button type="button" onClick={() => void handleSnapshot()} className="btn-secondary text-[11px] px-3 py-1.5">
-              Record Snapshot
+        <div className="glass-card p-6 space-y-3 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+              Historical Risk Snapshots
+            </h3>
+            <button
+              type="button"
+              disabled={recordingSnapshot}
+              onClick={() => void handleSnapshot()}
+              className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-60 flex-shrink-0"
+            >
+              {recordingSnapshot ? "Recording..." : "Record Snapshot"}
             </button>
           </div>
           {report.snapshots.length === 0 ? (
-            <p className="text-xs text-gray-500">No risk snapshots recorded yet.</p>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              No risk snapshots recorded yet.
+            </p>
           ) : (
             <div className="space-y-1.5 text-xs">
               {report.snapshots.slice(0, 5).map((s) => (
-                <div key={s.id} className="flex justify-between border-b border-gray-100 pb-1.5">
-                  <span>
+                <div
+                  key={s.id}
+                  className="flex justify-between gap-2 border-b pb-1.5"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <span className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
                     HHI {s.hhiScore} · Max {s.largestHoldingPct}% · Breaches {s.breaches.length}
                   </span>
-                  <span className="text-[10px] text-gray-400">
+                  <span className="text-[10px] tabular-nums flex-shrink-0" style={{ color: "var(--text-muted)" }}>
                     {new Date(s.createdAt).toLocaleString("en-IN")}
                   </span>
                 </div>

@@ -21,19 +21,58 @@ const FRESHNESS_BADGE: Record<
   string,
   { label: string; cls: string }
 > = {
-  LIVE: { label: "LIVE", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
-  FRESH: { label: "Fresh", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
-  DELAYED: { label: "Delayed", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  STALE: { label: "Stale", cls: "bg-red-50 text-red-600 border-red-200" },
-  UNAVAILABLE: { label: "Unavailable", cls: "bg-gray-100 text-gray-600 border-gray-200" },
-  MARKET_CLOSED: { label: "Market Closed", cls: "bg-blue-50 text-finora-blue border-blue-200" },
-  NAV_PENDING: { label: "NAV Pending", cls: "bg-violet-50 text-finora-violet border-violet-200" },
-  fresh: { label: "Fresh", cls: "bg-emerald-50 text-finora-emerald border-emerald-200" },
-  delayed: { label: "Delayed", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  stale: { label: "Stale", cls: "bg-red-50 text-red-600 border-red-200" },
-  unavailable: { label: "Unavailable", cls: "bg-gray-100 text-gray-600 border-gray-200" },
-  market_closed: { label: "Market Closed", cls: "bg-blue-50 text-finora-blue border-blue-200" },
-  nav_pending: { label: "NAV Pending", cls: "bg-violet-50 text-finora-violet border-violet-200" },
+  LIVE: {
+    label: "LIVE",
+    cls: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+  },
+  FRESH: {
+    label: "Fresh",
+    cls: "bg-[#00C9F5]/14 text-[#8DEEFF] border-[#00C9F5]/35",
+  },
+  DELAYED: {
+    label: "Delayed",
+    cls: "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35",
+  },
+  STALE: {
+    label: "Stale",
+    cls: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+  },
+  UNAVAILABLE: {
+    label: "Unavailable",
+    cls: "bg-[#071B49]/70 text-[#8FA6CF] border-[#8FA6CF]/25",
+  },
+  MARKET_CLOSED: {
+    label: "Market Closed",
+    cls: "bg-[#087BEE]/15 text-[#8DEEFF] border-[#087BEE]/35",
+  },
+  NAV_PENDING: {
+    label: "NAV Pending",
+    cls: "bg-[#087BEE]/15 text-[#D4E4FF] border-[#8DEEFF]/30",
+  },
+  fresh: {
+    label: "Fresh",
+    cls: "bg-[#00C9F5]/14 text-[#8DEEFF] border-[#00C9F5]/35",
+  },
+  delayed: {
+    label: "Delayed",
+    cls: "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35",
+  },
+  stale: {
+    label: "Stale",
+    cls: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+  },
+  unavailable: {
+    label: "Unavailable",
+    cls: "bg-[#071B49]/70 text-[#8FA6CF] border-[#8FA6CF]/25",
+  },
+  market_closed: {
+    label: "Market Closed",
+    cls: "bg-[#087BEE]/15 text-[#8DEEFF] border-[#087BEE]/35",
+  },
+  nav_pending: {
+    label: "NAV Pending",
+    cls: "bg-[#087BEE]/15 text-[#D4E4FF] border-[#8DEEFF]/30",
+  },
 };
 
 export function PortfolioPage() {
@@ -118,12 +157,15 @@ export function PortfolioPage() {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse" aria-busy="true">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-gray-200/70" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-28 rounded-2xl border border-[#00C9F5]/15 bg-[#0B1F52]/55"
+            />
           ))}
         </div>
-        <div className="h-72 rounded-2xl bg-gray-200/70" />
+        <div className="h-72 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60" />
       </div>
     );
   }
@@ -131,8 +173,12 @@ export function PortfolioPage() {
   if (error || !portfolio) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load Portfolio</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load Portfolio
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void load()} className="btn-primary text-xs">
           Retry
         </button>
@@ -153,24 +199,24 @@ export function PortfolioPage() {
           value={formatInrCompact(portfolio.totalValue)}
           change={`${portfolio.isIllustrative ? "Illustrative / Paper" : "Paper"}`}
           icon="💼"
-          iconBg="#dbeafe"
-          iconColor="#3b82f6"
+          iconBg="rgba(0, 201, 245, 0.14)"
+          iconColor="#00C9F5"
         />
         <StatCard
           label="Holdings Value"
           value={formatInrCompact(portfolio.holdingsValue)}
           change={`Invested ${formatInrCompact(portfolio.totalInvested)}`}
           icon="📈"
-          iconBg="#d1fae5"
-          iconColor="#10b981"
+          iconBg="rgba(16, 185, 129, 0.14)"
+          iconColor="#34d399"
         />
         <StatCard
           label="Paper Cash"
           value={formatInrExact(portfolio.cashAvailable)}
           change="INR available"
           icon="💵"
-          iconBg="#ede9fe"
-          iconColor="#8b5cf6"
+          iconBg="rgba(8, 123, 238, 0.16)"
+          iconColor="#8DEEFF"
         />
         <StatCard
           label="Unrealized P&L"
@@ -178,56 +224,72 @@ export function PortfolioPage() {
           change={`${pnlPos ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}% (Ref prices)`}
           changeType={pnlPos ? "positive" : "negative"}
           icon="⚡"
-          iconBg="#fef3c7"
-          iconColor="#f59e0b"
+          iconBg="rgba(245, 185, 40, 0.14)"
+          iconColor="#F5B928"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div className="lg:col-span-3 glass-card p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        <div className="lg:col-span-3 min-w-0 glass-card p-6">
           <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-bold text-gray-900">Holdings Detail</h2>
-              <p className="text-[11px] text-gray-500">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                Holdings Detail
+              </h2>
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                 Reference valuations are kept separate from verified market data feeds.
               </p>
             </div>
           </div>
 
           {portfolio.holdings.length === 0 ? (
-            <p className="text-xs text-gray-500 py-8 text-center">
+            <p className="text-xs py-8 text-center" style={{ color: "var(--text-muted)" }}>
               No holdings in this portfolio yet.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+                  <tr
+                    className="border-b text-left text-[10px] uppercase tracking-wider"
+                    style={{
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                    }}
+                  >
                     <th className="py-2 pr-3">Instrument</th>
                     <th className="py-2 pr-3">Qty</th>
                     <th className="py-2 pr-3">Ref Price</th>
                     <th className="py-2 pr-3">Market Feed</th>
                     <th className="py-2 pr-3">Value</th>
-                    <th className="py-2">Unrealized P&L</th>
+                    <th className="py-2">Unrealized P&amp;L</th>
                   </tr>
                 </thead>
                 <tbody>
                   {portfolio.holdings.map((h) => {
                     const md = statusByInstId.get(h.instrumentId);
                     const freshness = md?.freshness ?? "unavailable";
-                    const badge = FRESHNESS_BADGE[freshness];
+                    const badge = FRESHNESS_BADGE[freshness] ?? FRESHNESS_BADGE.unavailable;
                     return (
-                      <tr key={h.id} className="border-b border-gray-100 last:border-0">
-                        <td className="py-3 pr-3">
-                          <p className="font-semibold text-gray-900">{h.name}</p>
-                          <p className="text-[10px] text-gray-500">
+                      <tr
+                        key={h.id}
+                        className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                        style={{ borderColor: "var(--border-subtle)" }}
+                      >
+                        <td className="py-3 pr-3 min-w-[140px]">
+                          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                            {h.name}
+                          </p>
+                          <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
                             {h.ticker} · {h.assetClass.replace("_", " ")}
                           </p>
                         </td>
-                        <td className="py-3 pr-3 font-mono">{h.quantity}</td>
-                        <td className="py-3 pr-3">
-                          <p className="font-mono">{formatInrExact(h.currentPrice)}</p>
-                          <p className="text-[10px] text-gray-400">{h.priceSource}</p>
+                        <td className="py-3 pr-3 font-mono tabular-nums">{h.quantity}</td>
+                        <td className="py-3 pr-3 whitespace-nowrap">
+                          <p className="font-mono tabular-nums">{formatInrExact(h.currentPrice)}</p>
+                          <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                            {h.priceSource}
+                          </p>
                         </td>
                         <td className="py-3 pr-3">
                           <span
@@ -236,25 +298,28 @@ export function PortfolioPage() {
                             {badge.label}
                           </span>
                           {md?.verifiedPrice !== null && md?.priceDate ? (
-                            <p className="text-[10px] text-gray-500 mt-0.5">
+                            <p className="text-[10px] mt-0.5 tabular-nums" style={{ color: "var(--text-muted)" }}>
                               {formatInrExact(md.verifiedPrice)} · {md.priceDate} ({md.providerCode})
                             </p>
                           ) : (
-                            <p className="text-[10px] text-gray-400 mt-0.5">
+                            <p className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>
                               No verified feed
                             </p>
                           )}
                         </td>
-                        <td className="py-3 pr-3 font-bold text-gray-900">
+                        <td
+                          className="py-3 pr-3 font-bold tabular-nums whitespace-nowrap"
+                          style={{ color: "var(--text-primary)" }}
+                        >
                           {formatInrCompact(h.currentValue)}
                         </td>
                         <td
-                          className={`py-3 font-semibold ${
+                          className={`py-3 font-semibold tabular-nums whitespace-nowrap ${
                             h.unrealizedPnl > 0
-                              ? "text-finora-emerald"
+                              ? "text-[#34d399]"
                               : h.unrealizedPnl < 0
-                                ? "text-red-500"
-                                : "text-gray-500"
+                                ? "text-rose-400"
+                                : "text-[#8FA6CF]"
                           }`}
                         >
                           {h.unrealizedPnl > 0 ? "+" : ""}
@@ -269,7 +334,7 @@ export function PortfolioPage() {
           )}
         </div>
 
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 min-w-0 space-y-6">
           <AssetAllocation
             allocation={portfolio.allocation}
             isIllustrative={portfolio.isIllustrative}
@@ -277,13 +342,13 @@ export function PortfolioPage() {
 
           {/* Market Data & Ingestion Transparency */}
           {marketData && (
-            <div className="glass-card p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900">
+            <div className="glass-card p-6 space-y-3 min-w-0 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                     Market Data Providers
                   </h3>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                     Official free daily NAV feed (personal/non-commercial)
                   </p>
                 </div>
@@ -291,25 +356,35 @@ export function PortfolioPage() {
                   type="button"
                   disabled={syncing}
                   onClick={() => void handleAmfiSync()}
-                  className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-50"
+                  className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-50 flex-shrink-0"
                 >
                   {syncing ? "Syncing..." : "Sync AMFI NAVs"}
                 </button>
               </div>
 
               {syncMessage && (
-                <p className="text-[11px] rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-blue-900">
+                <p className="text-[11px] rounded-xl bg-[#00C9F5]/10 border border-[#00C9F5]/30 px-3 py-2 text-[#8DEEFF]">
                   {syncMessage}
                 </p>
               )}
 
               {marketData.latestJob ? (
-                <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3 text-[11px] space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Last Ingestion ({marketData.latestJob.providerCode})</span>
-                    <span className="font-bold text-gray-900">{marketData.latestJob.status}</span>
+                <div
+                  className="rounded-xl border p-3 text-[11px] space-y-1"
+                  style={{
+                    background: "var(--bg-surface-subtle)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex justify-between gap-2">
+                    <span style={{ color: "var(--text-muted)" }}>
+                      Last Ingestion ({marketData.latestJob.providerCode})
+                    </span>
+                    <span className="font-bold" style={{ color: "var(--text-primary)" }}>
+                      {marketData.latestJob.status}
+                    </span>
                   </div>
-                  <p className="text-gray-600">
+                  <p className="tabular-nums" style={{ color: "var(--text-secondary)" }}>
                     Rows: {marketData.latestJob.totalRows} · Matched:{" "}
                     {marketData.latestJob.matchedCount} · Inserted:{" "}
                     {marketData.latestJob.insertedCount} · Unmatched:{" "}
@@ -317,52 +392,71 @@ export function PortfolioPage() {
                   </p>
                 </div>
               ) : (
-                <p className="text-[11px] text-gray-500">
+                <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                   No AMFI ingestion run recorded yet.
                 </p>
               )}
 
               {/* AMFI Scheme Search (Personal/Local Use) */}
-              <div className="pt-3 border-t border-gray-200/80 space-y-2.5">
-                <p className="text-xs font-bold text-gray-900">
+              <div
+                className="pt-3 border-t space-y-2.5 min-w-0"
+                style={{ borderColor: "var(--border-subtle)" }}
+              >
+                <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>
                   AMFI Scheme Search (Personal/Local Use)
                 </p>
-                <form onSubmit={(e) => void handleAmfiSearch(e)} className="flex gap-2">
+                <form onSubmit={(e) => void handleAmfiSearch(e)} className="flex gap-2 min-w-0">
                   <input
                     type="text"
                     value={amfiQuery}
                     onChange={(e) => setAmfiQuery(e.target.value)}
                     placeholder="Search scheme name or code..."
-                    className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs"
+                    className="flex-1 min-w-0 rounded-xl border px-3 py-1.5 text-xs outline-none focus:border-[#00C9F5]"
+                    style={{
+                      background: "var(--bg-input)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-primary)",
+                    }}
                   />
                   <button
                     type="submit"
                     disabled={searchingAmfi}
-                    className="btn-secondary text-[11px] px-3 py-1.5"
+                    className="btn-secondary text-[11px] px-3 py-1.5 flex-shrink-0"
                   >
                     {searchingAmfi ? "..." : "Search"}
                   </button>
                 </form>
 
                 {amfiResults.length > 0 && (
-                  <div className="max-h-44 overflow-y-auto space-y-1.5">
+                  <div className="w-full max-h-48 overflow-y-auto overflow-x-hidden space-y-1.5 pr-0.5">
                     {amfiResults.map((s) => (
                       <div
                         key={s.schemeCode}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-[11px]"
+                        className="w-full min-w-0 flex items-center justify-between gap-2 rounded-lg border p-2 text-[11px]"
+                        style={{
+                          background: "var(--bg-surface-subtle)",
+                          borderColor: "var(--border-subtle)",
+                        }}
                       >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-gray-900 truncate">
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="font-semibold truncate"
+                            style={{ color: "var(--text-primary)" }}
+                            title={s.schemeName}
+                          >
                             {s.schemeName}
                           </p>
-                          <p className="text-[10px] text-gray-500">
+                          <p
+                            className="text-[10px] truncate tabular-nums"
+                            style={{ color: "var(--text-muted)" }}
+                          >
                             Code: {s.schemeCode} · NAV ₹{s.lastNav} ({s.lastNavDate})
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleAddScheme(s.schemeCode)}
-                          className="text-[10px] font-semibold text-finora-blue hover:underline flex-shrink-0"
+                          className="text-[10px] font-semibold text-[#00C9F5] hover:underline flex-shrink-0"
                         >
                           + Track
                         </button>
@@ -372,12 +466,12 @@ export function PortfolioPage() {
                 )}
 
                 {selectedHistory && (
-                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 text-[11px]">
-                    <p className="font-bold text-emerald-950">
+                  <div className="rounded-xl bg-emerald-500/12 border border-emerald-400/30 p-2.5 text-[11px]">
+                    <p className="font-bold text-emerald-300">
                       NAV History: {selectedHistory.symbol} ({selectedHistory.rows.length} obs)
                     </p>
                     {selectedHistory.rows.slice(0, 3).map((r) => (
-                      <p key={r.id} className="text-emerald-800">
+                      <p key={r.id} className="text-emerald-200/90 tabular-nums">
                         {r.priceDate}: ₹{r.price} ({r.priceType})
                       </p>
                     ))}
