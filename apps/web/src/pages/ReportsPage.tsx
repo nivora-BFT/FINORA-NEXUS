@@ -36,14 +36,23 @@ export function ReportsPage() {
   }, [load]);
 
   if (loading) {
-    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
+    return (
+      <div
+        className="h-72 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60 animate-pulse"
+        aria-busy="true"
+      />
+    );
   }
 
   if (error || !statement) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load Reports</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load Reports
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void load()} className="btn-primary text-xs">
           Retry
         </button>
@@ -51,9 +60,15 @@ export function ReportsPage() {
     );
   }
 
+  const inputStyle = {
+    background: "var(--bg-input)",
+    borderColor: "var(--border-subtle)",
+    color: "var(--text-primary)",
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3 text-xs text-amber-900">
+      <div className="rounded-2xl border border-[#F5B928]/35 bg-[#F5B928]/10 px-5 py-3.5 text-xs text-[#FFD86B]">
         <strong>{statement.disclaimer}</strong>
       </div>
 
@@ -61,21 +76,27 @@ export function ReportsPage() {
       <div className="glass-card p-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-3 text-xs">
           <div>
-            <label className="block text-[10px] text-gray-500 mb-1">From Date</label>
+            <label className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>
+              From Date
+            </label>
             <input
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className="rounded-xl border border-gray-200 px-3 py-2"
+              className="rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5] tabular-nums"
+              style={inputStyle}
             />
           </div>
           <div>
-            <label className="block text-[10px] text-gray-500 mb-1">To Date</label>
+            <label className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>
+              To Date
+            </label>
             <input
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className="rounded-xl border border-gray-200 px-3 py-2"
+              className="rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5] tabular-nums"
+              style={inputStyle}
             />
           </div>
           <button type="button" onClick={() => void load()} className="btn-primary text-xs py-2">
@@ -114,15 +135,15 @@ export function ReportsPage() {
 
       {/* Reconciliation Summary */}
       <div className="glass-card p-6 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-gray-900">
-            Statement & Reconciliation Summary
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+            Statement &amp; Reconciliation Summary
           </h2>
           <span
-            className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
               statement.reconciliation.balanced
-                ? "bg-emerald-50 text-finora-emerald"
-                : "bg-red-50 text-red-600"
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                : "bg-rose-500/15 text-rose-300 border-rose-400/35"
             }`}
           >
             {statement.reconciliation.balanced ? "Reconciled ✓" : "Mismatch"}
@@ -130,21 +151,45 @@ export function ReportsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="rounded-xl bg-gray-50 p-3">
-            <p className="text-gray-500">Holdings Valuation</p>
-            <p className="text-sm font-extrabold">
+          <div
+            className="rounded-xl border p-3.5"
+            style={{
+              background: "var(--bg-surface-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              Holdings Valuation
+            </p>
+            <p className="text-sm font-extrabold tabular-nums mt-0.5" style={{ color: "var(--text-primary)" }}>
               {formatInrExact(statement.reconciliation.holdingsValue)}
             </p>
           </div>
-          <div className="rounded-xl bg-gray-50 p-3">
-            <p className="text-gray-500">Paper Cash Balance</p>
-            <p className="text-sm font-extrabold">
+          <div
+            className="rounded-xl border p-3.5"
+            style={{
+              background: "var(--bg-surface-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              Paper Cash Balance
+            </p>
+            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-[#FFD86B]">
               {formatInrExact(statement.reconciliation.cashAvailable)}
             </p>
           </div>
-          <div className="rounded-xl bg-gray-50 p-3">
-            <p className="text-gray-500">Total Reconciled Value</p>
-            <p className="text-sm font-extrabold">
+          <div
+            className="rounded-xl border p-3.5"
+            style={{
+              background: "var(--bg-surface-subtle)",
+              borderColor: "var(--border-subtle)",
+            }}
+          >
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              Total Reconciled Value
+            </p>
+            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-[#8DEEFF]">
               {formatInrExact(statement.reconciliation.totalValue)}
             </p>
           </div>
@@ -153,16 +198,24 @@ export function ReportsPage() {
 
       {/* Statement Transactions */}
       <div className="glass-card p-6">
-        <h3 className="text-sm font-bold text-gray-900 mb-3">
+        <h3 className="text-sm font-bold mb-3 tabular-nums" style={{ color: "var(--text-primary)" }}>
           Transactions in Period ({statement.transactions.length})
         </h3>
         {statement.transactions.length === 0 ? (
-          <p className="text-xs text-gray-500">No transactions in selected range.</p>
+          <p className="text-xs py-4" style={{ color: "var(--text-muted)" }}>
+            No transactions in selected range.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+                <tr
+                  className="border-b text-left text-[10px] uppercase tracking-wider"
+                  style={{
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-muted)",
+                  }}
+                >
                   <th className="py-2 pr-3">Date</th>
                   <th className="py-2 pr-3">Symbol</th>
                   <th className="py-2 pr-3">Side</th>
@@ -173,15 +226,41 @@ export function ReportsPage() {
               </thead>
               <tbody>
                 {statement.transactions.map((t) => (
-                  <tr key={t.id} className="border-b border-gray-100 last:border-0">
-                    <td className="py-2 pr-3 text-[11px] text-gray-500">
+                  <tr
+                    key={t.id}
+                    className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <td
+                      className="py-2.5 pr-3 text-[11px] tabular-nums whitespace-nowrap"
+                      style={{ color: "var(--text-muted)" }}
+                    >
                       {t.executedAt.slice(0, 10)}
                     </td>
-                    <td className="py-2 pr-3 font-semibold">{t.symbol}</td>
-                    <td className="py-2 pr-3">{t.side}</td>
-                    <td className="py-2 pr-3 font-mono">{t.quantity}</td>
-                    <td className="py-2 pr-3 font-mono">{formatInrExact(t.fillPrice)}</td>
-                    <td className="py-2 font-bold">{formatInrExact(t.netAmount)}</td>
+                    <td className="py-2.5 pr-3 font-semibold" style={{ color: "var(--text-primary)" }}>
+                      {t.symbol}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          t.side === "BUY"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                            : "bg-rose-500/15 text-rose-300 border-rose-400/35"
+                        }`}
+                      >
+                        {t.side}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 font-mono tabular-nums">{t.quantity}</td>
+                    <td className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap">
+                      {formatInrExact(t.fillPrice)}
+                    </td>
+                    <td
+                      className="py-2.5 font-bold tabular-nums whitespace-nowrap"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {formatInrExact(t.netAmount)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

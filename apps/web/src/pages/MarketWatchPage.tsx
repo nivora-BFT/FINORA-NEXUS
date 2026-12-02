@@ -17,19 +17,19 @@ const CATEGORIES = [
 function freshnessBadgeClass(status: string): string {
   switch (status.toUpperCase()) {
     case "LIVE":
-      return "bg-emerald-50 text-finora-emerald border-emerald-200";
+      return "bg-emerald-500/15 text-emerald-300 border-emerald-400/35";
     case "FRESH":
-      return "bg-cyan-50 text-cyan-700 border-cyan-200";
+      return "bg-[#00C9F5]/14 text-[#8DEEFF] border-[#00C9F5]/35";
     case "DELAYED":
-      return "bg-amber-50 text-amber-700 border-amber-200";
+      return "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35";
     case "STALE":
-      return "bg-red-50 text-red-600 border-red-200";
+      return "bg-rose-500/15 text-rose-300 border-rose-400/35";
     case "MARKET_CLOSED":
-      return "bg-blue-50 text-finora-blue border-blue-200";
+      return "bg-[#087BEE]/15 text-[#8DEEFF] border-[#087BEE]/35";
     case "NAV_PENDING":
-      return "bg-violet-50 text-finora-violet border-violet-200";
+      return "bg-[#087BEE]/15 text-[#D4E4FF] border-[#8DEEFF]/30";
     default:
-      return "bg-gray-100 text-gray-600 border-gray-200";
+      return "bg-[#071B49]/70 text-[#8FA6CF] border-[#8FA6CF]/25";
   }
 }
 
@@ -168,14 +168,23 @@ export function MarketWatchPage() {
   }, [items, search, category]);
 
   if (loading) {
-    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
+    return (
+      <div
+        className="h-72 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60 animate-pulse"
+        aria-busy="true"
+      />
+    );
   }
 
   if (error || !data) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load Market Watch</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load Market Watch
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void load()} className="btn-primary text-xs">
           Retry
         </button>
@@ -187,35 +196,42 @@ export function MarketWatchPage() {
     <div className="space-y-6 animate-fade-in">
       {/* Connection & Market Status Banner */}
       <div className="glass-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                 wsStatus === "connected"
-                  ? "bg-emerald-50 text-finora-emerald border-emerald-200"
-                  : "bg-amber-50 text-amber-700 border-amber-200"
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                  : "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  wsStatus === "connected" ? "bg-finora-emerald" : "bg-amber-500"
+                  wsStatus === "connected" ? "bg-emerald-400" : "bg-[#F5B928]"
                 }`}
               />
               WS Stream: {wsStatus}
             </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-blue-50 text-finora-blue border-blue-200">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-[#087BEE]/15 text-[#8DEEFF] border-[#087BEE]/35">
               NSE/BSE: {data.marketOpen ? "Open" : "Market Closed"}
             </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-gray-100 text-gray-700 border-gray-200">
+            <span
+              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+              style={{
+                background: "var(--bg-surface-subtle)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
               Live Feed Providers:{" "}
               {data.activeLiveProviders.length > 0
                 ? data.activeLiveProviders.join(", ")
                 : "None (₹0 Multi-User Mode)"}
             </span>
           </div>
-          <p className="text-[11px] text-gray-500">
+          <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
             1-second UI batching active. Without a personal broker token, live exchange ticks are{" "}
-            <strong>UNAVAILABLE</strong>; AMFI daily NAVs remain active for personal/local mutual fund tracking.
+            <strong style={{ color: "var(--text-primary)" }}>UNAVAILABLE</strong>; AMFI daily NAVs remain active for personal/local mutual fund tracking.
             {lastBatchRender ? ` Last tick render: ${lastBatchRender}.` : ""}
           </p>
         </div>
@@ -229,11 +245,20 @@ export function MarketWatchPage() {
               key={c}
               type="button"
               onClick={() => setCategory(c)}
-              className={`px-3 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-xl text-[11px] font-semibold border transition-colors ${
                 category === c
-                  ? "bg-finora-blue text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  ? "bg-[#087BEE] text-white border-[#00C9F5] shadow-sm"
+                  : "hover:border-[#00C9F5]/40"
               }`}
+              style={
+                category === c
+                  ? undefined
+                  : {
+                      background: "var(--bg-surface-subtle)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                    }
+              }
             >
               {c}
             </button>
@@ -245,7 +270,12 @@ export function MarketWatchPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search symbol, name, exchange..."
-          className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs w-full md:w-64"
+          className="rounded-xl border px-3.5 py-2 text-xs w-full md:w-64 outline-none focus:border-[#00C9F5]"
+          style={{
+            background: "var(--bg-input)",
+            borderColor: "var(--border-subtle)",
+            color: "var(--text-primary)",
+          }}
         />
       </div>
 
@@ -254,26 +284,43 @@ export function MarketWatchPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+              <tr
+                className="border-b text-left text-[10px] uppercase tracking-wider"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-muted)",
+                }}
+              >
                 <th className="py-2 pr-3">Instrument</th>
                 <th className="py-2 pr-3">Exchange</th>
                 <th className="py-2 pr-3">LTP / NAV</th>
                 <th className="py-2 pr-3">Freshness</th>
-                <th className="py-2 pr-3">Source & Type</th>
+                <th className="py-2 pr-3">Source &amp; Type</th>
                 <th className="py-2">Timestamp / Note</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((item) => (
-                <tr key={item.instrumentId} className="border-b border-gray-100 last:border-0">
+                <tr
+                  key={item.instrumentId}
+                  className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
                   <td className="py-3 pr-3">
-                    <p className="font-bold text-gray-900">{item.symbol}</p>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="font-bold" style={{ color: "var(--text-primary)" }}>
+                      {item.symbol}
+                    </p>
+                    <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
                       {item.name} · {item.category}
                     </p>
                   </td>
-                  <td className="py-3 pr-3 text-gray-600">{item.exchange}</td>
-                  <td className="py-3 pr-3 font-mono font-bold text-gray-900">
+                  <td className="py-3 pr-3" style={{ color: "var(--text-secondary)" }}>
+                    {item.exchange}
+                  </td>
+                  <td
+                    className="py-3 pr-3 font-mono font-bold tabular-nums whitespace-nowrap"
+                    style={{ color: "var(--text-primary)" }}
+                  >
                     {item.ltp !== null ? formatInrExact(item.ltp) : "LIVE DATA UNAVAILABLE"}
                   </td>
                   <td className="py-3 pr-3">
@@ -283,10 +330,10 @@ export function MarketWatchPage() {
                       {item.freshness}
                     </span>
                   </td>
-                  <td className="py-3 pr-3 text-[11px] text-gray-600">
+                  <td className="py-3 pr-3 text-[11px]" style={{ color: "var(--text-secondary)" }}>
                     {item.providerCode ? `${item.providerCode} (${item.dataType})` : item.eligibility}
                   </td>
-                  <td className="py-3 text-[10px] text-gray-500 max-w-xs">
+                  <td className="py-3 text-[10px] max-w-xs tabular-nums" style={{ color: "var(--text-muted)" }}>
                     {item.sourceTimestamp ? `${item.sourceTimestamp} · ` : ""}
                     {item.delayNote}
                   </td>
@@ -299,13 +346,19 @@ export function MarketWatchPage() {
 
       {/* Provider Eligibility Matrix */}
       <div className="glass-card p-6 space-y-3">
-        <h2 className="text-sm font-bold text-gray-900">
-          Indian Market-Data Provider Eligibility & Licensing Matrix (₹0 Audit)
+        <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+          Indian Market-Data Provider Eligibility &amp; Licensing Matrix (₹0 Audit)
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+              <tr
+                className="border-b text-left text-[10px] uppercase tracking-wider"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-muted)",
+                }}
+              >
                 <th className="py-2 pr-3">Provider</th>
                 <th className="py-2 pr-3">Classification</th>
                 <th className="py-2 pr-3">WS</th>
@@ -316,13 +369,21 @@ export function MarketWatchPage() {
             </thead>
             <tbody>
               {data.providers.map((p) => (
-                <tr key={p.code} className="border-b border-gray-100 last:border-0">
-                  <td className="py-2.5 pr-3 font-semibold text-gray-900">{p.name}</td>
+                <tr
+                  key={p.code}
+                  className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <td className="py-2.5 pr-3 font-semibold" style={{ color: "var(--text-primary)" }}>
+                    {p.name}
+                  </td>
                   <td className="py-2.5 pr-3 font-mono text-[10px]">{p.eligibility}</td>
                   <td className="py-2.5 pr-3">{p.hasWebSocket ? "Yes" : "No"}</td>
                   <td className="py-2.5 pr-3">{p.personalUseAllowed ? "Yes" : "No"}</td>
                   <td className="py-2.5 pr-3">{p.multiUserDisplayAllowed ? "Yes" : "No"}</td>
-                  <td className="py-2.5 text-[11px] text-gray-600">{p.notes}</td>
+                  <td className="py-2.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    {p.notes}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -168,8 +168,8 @@ export function PaperTradingPage() {
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse" aria-busy="true">
-        <div className="h-14 rounded-2xl bg-gray-200/70" />
-        <div className="h-80 rounded-2xl bg-gray-200/70" />
+        <div className="h-14 rounded-2xl border border-[#00C9F5]/15 bg-[#0B1F52]/55" />
+        <div className="h-80 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60" />
       </div>
     );
   }
@@ -177,8 +177,12 @@ export function PaperTradingPage() {
   if (error || !portfolio) {
     return (
       <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold text-gray-900">Unable to load Paper Trading</p>
-        <p className="text-xs text-gray-500 mt-1 mb-4">{error}</p>
+        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+          Unable to load Paper Trading
+        </p>
+        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
+          {error}
+        </p>
         <button onClick={() => void loadAll()} className="btn-primary text-xs">
           Retry
         </button>
@@ -186,23 +190,29 @@ export function PaperTradingPage() {
     );
   }
 
+  const inputStyle = {
+    background: "var(--bg-input)",
+    borderColor: "var(--border-subtle)",
+    color: "var(--text-primary)",
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Prominent simulation banner */}
-      <div className="rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="rounded-2xl border border-[#F5B928]/35 bg-[#F5B928]/10 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-extrabold tracking-wide text-amber-900 uppercase">
+          <p className="text-xs font-extrabold tracking-wide text-[#FFD86B] uppercase">
             PAPER TRADING — SIMULATED EXECUTION ONLY
           </p>
-          <p className="text-[11px] text-amber-800 mt-0.5">
+          <p className="text-[11px] text-[#D4E4FF] mt-0.5">
             Orders execute atomically against your local PostgreSQL paper cash and reference prices. No real money or exchange orders are placed.
           </p>
         </div>
-        <div className="text-right flex-shrink-0">
-          <p className="text-[10px] uppercase tracking-wider text-amber-700 font-semibold">
+        <div className="sm:text-right flex-shrink-0">
+          <p className="text-[10px] uppercase tracking-wider text-[#FFD86B]/90 font-semibold">
             Available Paper Cash
           </p>
-          <p className="text-base font-extrabold text-amber-950">
+          <p className="text-base font-extrabold text-[#FFD86B] tabular-nums">
             {formatInrExact(availableCash)}
           </p>
         </div>
@@ -213,18 +223,18 @@ export function PaperTradingPage() {
           role="alert"
           className={`rounded-xl border px-4 py-3 text-xs font-medium ${
             feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-800"
+              ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+              : "border-rose-400/35 bg-rose-500/12 text-rose-200"
           }`}
         >
           {feedback.message}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         {/* Order Ticket */}
-        <div className="lg:col-span-2 glass-card p-6">
-          <h2 className="text-sm font-bold text-gray-900 mb-4">
+        <div className="lg:col-span-2 min-w-0 glass-card p-6">
+          <h2 className="text-sm font-bold mb-4" style={{ color: "var(--text-primary)" }}>
             Simulated Order Ticket
           </h2>
 
@@ -242,10 +252,19 @@ export function PaperTradingPage() {
                   className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                     side === s
                       ? s === "BUY"
-                        ? "bg-finora-emerald text-white border-finora-emerald"
-                        : "bg-red-500 text-white border-red-500"
-                      : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+                        ? "bg-emerald-500/85 text-white border-emerald-400 shadow-sm"
+                        : "bg-rose-500/85 text-white border-rose-400 shadow-sm"
+                      : "hover:border-[#00C9F5]/40"
                   }`}
+                  style={
+                    side === s
+                      ? undefined
+                      : {
+                          background: "var(--bg-surface-subtle)",
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text-muted)",
+                        }
+                  }
                 >
                   {s}
                 </button>
@@ -256,7 +275,8 @@ export function PaperTradingPage() {
             <div>
               <label
                 htmlFor="instrument-select"
-                className="block text-[11px] font-semibold text-gray-600 mb-1"
+                className="block text-[11px] font-semibold mb-1"
+                style={{ color: "var(--text-muted)" }}
               >
                 Instrument
               </label>
@@ -267,7 +287,8 @@ export function PaperTradingPage() {
                   setSelectedInstrumentId(e.target.value);
                   setConfirming(false);
                 }}
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                style={inputStyle}
               >
                 {instruments.map((inst) => (
                   <option key={inst.id} value={inst.id}>
@@ -276,10 +297,10 @@ export function PaperTradingPage() {
                 ))}
               </select>
               {selectedInstrument && (
-                <p className="text-[10px] text-gray-500 mt-1">
+                <p className="text-[10px] mt-1 tabular-nums" style={{ color: "var(--text-muted)" }}>
                   Reference Price: {formatInrExact(selectedInstrument.referencePrice)} · Source:{" "}
                   <span className="font-mono">{selectedInstrument.priceSource}</span> · Held:{" "}
-                  <span className="font-semibold text-gray-700">{sellableQty}</span> units
+                  <span className="font-semibold text-[#8DEEFF]">{sellableQty}</span> units
                 </p>
               )}
             </div>
@@ -289,7 +310,8 @@ export function PaperTradingPage() {
               <div>
                 <label
                   htmlFor="order-type"
-                  className="block text-[11px] font-semibold text-gray-600 mb-1"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Order Type
                 </label>
@@ -300,7 +322,8 @@ export function PaperTradingPage() {
                     setOrderType(e.target.value as OrderType);
                     setConfirming(false);
                   }}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
                 >
                   <option value="MARKET">MARKET (Ref Price)</option>
                   <option value="LIMIT">LIMIT</option>
@@ -310,7 +333,8 @@ export function PaperTradingPage() {
               <div>
                 <label
                   htmlFor="order-qty"
-                  className="block text-[11px] font-semibold text-gray-600 mb-1"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Quantity
                 </label>
@@ -324,7 +348,8 @@ export function PaperTradingPage() {
                     setQuantityInput(e.target.value);
                     setConfirming(false);
                   }}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                 />
               </div>
             </div>
@@ -333,7 +358,8 @@ export function PaperTradingPage() {
               <div>
                 <label
                   htmlFor="limit-price"
-                  className="block text-[11px] font-semibold text-gray-600 mb-1"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
                 >
                   Limit Price (INR)
                 </label>
@@ -348,29 +374,36 @@ export function PaperTradingPage() {
                     setConfirming(false);
                   }}
                   placeholder={selectedInstrument?.referencePrice.toString()}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900"
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
                 />
               </div>
             )}
 
             {/* Estimate box */}
-            <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3 space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Estimated Order Value</span>
-                <span className="font-bold text-gray-900">
+            <div
+              className="rounded-xl border p-3 space-y-1 text-xs"
+              style={{
+                background: "var(--bg-surface-subtle)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <div className="flex justify-between gap-2">
+                <span style={{ color: "var(--text-muted)" }}>Estimated Order Value</span>
+                <span className="font-bold tabular-nums" style={{ color: "var(--text-primary)" }}>
                   {formatInrExact(estimatedValue)}
                 </span>
               </div>
-              <div className="flex justify-between text-[11px]">
-                <span className="text-gray-500">Paper Cash Available</span>
-                <span className="font-semibold text-gray-700">
+              <div className="flex justify-between gap-2 text-[11px]">
+                <span style={{ color: "var(--text-muted)" }}>Paper Cash Available</span>
+                <span className="font-semibold tabular-nums text-[#FFD86B]">
                   {formatInrExact(availableCash)}
                 </span>
               </div>
             </div>
 
             {validationError && (
-              <p className="text-[11px] font-medium text-red-600">
+              <p className="text-[11px] font-medium text-rose-400">
                 {validationError}
               </p>
             )}
@@ -384,8 +417,8 @@ export function PaperTradingPage() {
                 Review Simulated {side} Order
               </button>
             ) : (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 space-y-2.5">
-                <p className="text-xs font-bold text-blue-950">
+              <div className="rounded-xl border border-[#00C9F5]/40 bg-[#00C9F5]/10 p-3.5 space-y-2.5">
+                <p className="text-xs font-bold text-[#8DEEFF] tabular-nums">
                   Confirm Simulated {side}: {parsedQty} {selectedInstrument?.symbol} @{" "}
                   {formatInrExact(effectivePrice)} ({formatInrExact(estimatedValue)})
                 </p>
@@ -413,21 +446,31 @@ export function PaperTradingPage() {
         </div>
 
         {/* Orders & Fills */}
-        <div className="lg:col-span-3 space-y-6">
+        <div className="lg:col-span-3 min-w-0 space-y-6">
           <div className="glass-card p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-gray-900">Paper Orders</h2>
-              <span className="text-[11px] text-gray-500">{orders.length} total</span>
+              <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                Paper Orders
+              </h2>
+              <span className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                {orders.length} total
+              </span>
             </div>
             {orders.length === 0 ? (
-              <p className="text-xs text-gray-500 py-6 text-center">
+              <p className="text-xs py-6 text-center" style={{ color: "var(--text-muted)" }}>
                 No paper orders placed yet.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+                    <tr
+                      className="border-b text-left text-[10px] uppercase tracking-wider"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
                       <th className="py-2 pr-3">Symbol</th>
                       <th className="py-2 pr-3">Side</th>
                       <th className="py-2 pr-3">Type</th>
@@ -438,29 +481,38 @@ export function PaperTradingPage() {
                   </thead>
                   <tbody>
                     {orders.slice(0, 10).map((ord) => (
-                      <tr key={ord.id} className="border-b border-gray-100 last:border-0">
-                        <td className="py-2.5 pr-3 font-semibold text-gray-900">
+                      <tr
+                        key={ord.id}
+                        className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                        style={{ borderColor: "var(--border-subtle)" }}
+                      >
+                        <td className="py-2.5 pr-3 font-semibold" style={{ color: "var(--text-primary)" }}>
                           {ord.symbol}
                         </td>
                         <td className="py-2.5 pr-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               ord.side === "BUY"
-                                ? "bg-emerald-50 text-finora-emerald"
-                                : "bg-red-50 text-red-600"
+                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                                : "bg-rose-500/15 text-rose-300 border-rose-400/35"
                             }`}
                           >
                             {ord.side}
                           </span>
                         </td>
-                        <td className="py-2.5 pr-3 text-gray-600">{ord.orderType}</td>
-                        <td className="py-2.5 pr-3 font-mono">{ord.quantity}</td>
+                        <td className="py-2.5 pr-3" style={{ color: "var(--text-muted)" }}>
+                          {ord.orderType}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums">{ord.quantity}</td>
                         <td className="py-2.5 pr-3">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-finora-blue">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border border-[#00C9F5]/30 bg-[#00C9F5]/12 text-[#8DEEFF]">
                             {ord.status}
                           </span>
                         </td>
-                        <td className="py-2.5 text-[11px] text-gray-500">
+                        <td
+                          className="py-2.5 text-[11px] tabular-nums whitespace-nowrap"
+                          style={{ color: "var(--text-muted)" }}
+                        >
                           {new Date(ord.placedAt).toLocaleString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -478,20 +530,28 @@ export function PaperTradingPage() {
 
           <div className="glass-card p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-gray-900">Recent Fills</h2>
-              <span className="text-[11px] text-gray-500">
+              <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                Recent Fills
+              </h2>
+              <span className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
                 {transactions.length} fills
               </span>
             </div>
             {transactions.length === 0 ? (
-              <p className="text-xs text-gray-500 py-6 text-center">
+              <p className="text-xs py-6 text-center" style={{ color: "var(--text-muted)" }}>
                 No fills recorded yet.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-gray-200 text-left text-[10px] uppercase text-gray-500">
+                    <tr
+                      className="border-b text-left text-[10px] uppercase tracking-wider"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
                       <th className="py-2 pr-3">Symbol</th>
                       <th className="py-2 pr-3">Side</th>
                       <th className="py-2 pr-3">Qty</th>
@@ -501,16 +561,33 @@ export function PaperTradingPage() {
                   </thead>
                   <tbody>
                     {transactions.slice(0, 8).map((tx) => (
-                      <tr key={tx.id} className="border-b border-gray-100 last:border-0">
-                        <td className="py-2.5 pr-3 font-semibold text-gray-900">
+                      <tr
+                        key={tx.id}
+                        className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
+                        style={{ borderColor: "var(--border-subtle)" }}
+                      >
+                        <td className="py-2.5 pr-3 font-semibold" style={{ color: "var(--text-primary)" }}>
                           {tx.symbol}
                         </td>
-                        <td className="py-2.5 pr-3">{tx.side}</td>
-                        <td className="py-2.5 pr-3 font-mono">{tx.quantity}</td>
-                        <td className="py-2.5 pr-3 font-mono">
+                        <td className="py-2.5 pr-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              tx.side === "BUY"
+                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/35"
+                                : "bg-rose-500/15 text-rose-300 border-rose-400/35"
+                            }`}
+                          >
+                            {tx.side}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums">{tx.quantity}</td>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap">
                           {formatInrExact(tx.fillPrice)}
                         </td>
-                        <td className="py-2.5 font-semibold text-gray-900">
+                        <td
+                          className="py-2.5 font-semibold tabular-nums whitespace-nowrap"
+                          style={{ color: "var(--text-primary)" }}
+                        >
                           {formatInrExact(tx.netAmount)}
                         </td>
                       </tr>
