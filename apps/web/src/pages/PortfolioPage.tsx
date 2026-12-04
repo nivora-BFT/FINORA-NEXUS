@@ -193,7 +193,7 @@ export function PortfolioPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           label="Total Portfolio"
           value={formatInrCompact(portfolio.totalValue)}
@@ -229,8 +229,8 @@ export function PortfolioPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-        <div className="lg:col-span-3 min-w-0 glass-card p-6">
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
+        <div className="xl:col-span-3 min-w-0 glass-card p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="min-w-0">
               <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
@@ -334,7 +334,7 @@ export function PortfolioPage() {
           )}
         </div>
 
-        <div className="lg:col-span-2 min-w-0 space-y-6">
+        <div className="xl:col-span-2 min-w-0 space-y-6">
           <AssetAllocation
             allocation={portfolio.allocation}
             isIllustrative={portfolio.isIllustrative}

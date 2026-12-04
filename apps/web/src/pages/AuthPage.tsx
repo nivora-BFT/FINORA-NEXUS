@@ -21,7 +21,11 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setAuth(await fetchAuthMe());
+    try {
+      setAuth(await fetchAuthMe());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to verify session");
+    }
   }, []);
 
   useEffect(() => {
@@ -60,9 +64,15 @@ export function AuthPage() {
   };
 
   const handleLogout = async () => {
-    await logoutAccount();
-    setMessage("Signed out and session revoked.");
-    await load();
+    setMessage(null);
+    setError(null);
+    try {
+      await logoutAccount();
+      setMessage("Signed out and session revoked.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign out failed");
+    }
   };
 
   const handleChangePw = async (e: React.FormEvent) => {
@@ -79,27 +89,39 @@ export function AuthPage() {
     }
   };
 
+  const inputStyle = {
+    background: "var(--bg-input)",
+    borderColor: "var(--border-subtle)",
+    color: "var(--text-primary)",
+  };
+
   return (
     <div className="space-y-6 animate-fade-in max-w-2xl mx-auto">
       {message && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-3 text-xs text-emerald-200"
+        >
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200"
+        >
           {error}
         </div>
       )}
 
       {auth?.authenticated && auth.investor ? (
         <div className="glass-card p-6 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-gray-900">
+              <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                 Signed In: {auth.investor.fullName}
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
                 {auth.investor.email} · Role: {auth.investor.role} · HttpOnly Session + CSRF Active
               </p>
             </div>
@@ -108,22 +130,30 @@ export function AuthPage() {
             </button>
           </div>
 
-          <form onSubmit={(e) => void handleChangePw(e)} className="space-y-3 pt-3 border-t border-gray-100 text-xs">
-            <h3 className="font-bold text-gray-800">Local Password Rotation</h3>
+          <form
+            onSubmit={(e) => void handleChangePw(e)}
+            className="space-y-3 pt-4 border-t text-xs"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <h3 className="font-bold" style={{ color: "var(--text-secondary)" }}>
+              Local Password Rotation
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="password"
                 placeholder="Current password"
                 value={curPw}
                 onChange={(e) => setCurPw(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2"
+                className="rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5]"
+                style={inputStyle}
               />
               <input
                 type="password"
                 placeholder="New password (min 8 chars)"
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2"
+                className="rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5]"
+                style={inputStyle}
               />
             </div>
             <button type="submit" className="btn-primary text-xs">
@@ -137,18 +167,40 @@ export function AuthPage() {
             <button
               type="button"
               onClick={() => setMode("login")}
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold ${
-                mode === "login" ? "bg-finora-blue text-white" : "bg-gray-100 text-gray-600"
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                mode === "login"
+                  ? "bg-[#087BEE] text-white border-[#00C9F5] shadow-sm"
+                  : "hover:border-[#00C9F5]/40"
               }`}
+              style={
+                mode === "login"
+                  ? undefined
+                  : {
+                      background: "var(--bg-surface-subtle)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                    }
+              }
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={() => setMode("register")}
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold ${
-                mode === "register" ? "bg-finora-blue text-white" : "bg-gray-100 text-gray-600"
+              className={`px-4 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                mode === "register"
+                  ? "bg-[#087BEE] text-white border-[#00C9F5] shadow-sm"
+                  : "hover:border-[#00C9F5]/40"
               }`}
+              style={
+                mode === "register"
+                  ? undefined
+                  : {
+                      background: "var(--bg-surface-subtle)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-muted)",
+                    }
+              }
             >
               Register
             </button>
@@ -161,7 +213,8 @@ export function AuthPage() {
                 placeholder="Full Name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2"
+                className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5]"
+                style={inputStyle}
               />
             )}
             <input
@@ -169,16 +222,18 @@ export function AuthPage() {
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2"
+              className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5]"
+              style={inputStyle}
             />
             <input
               type="password"
               placeholder="Password (min 8 characters)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2"
+              className="w-full rounded-xl border px-3 py-2 outline-none focus:border-[#00C9F5]"
+              style={inputStyle}
             />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button type="submit" className="btn-primary text-xs">
                 {mode === "register" ? "Create Account" : "Sign In"}
               </button>

@@ -105,16 +105,26 @@ export function AIAgentPage() {
   };
 
   const handleDeleteConv = async (id: string) => {
-    await deleteAiConversation(id);
-    if (activeConvId === id) {
-      setActiveConvId(null);
-      setMessages([]);
+    setError(null);
+    try {
+      await deleteAiConversation(id);
+      if (activeConvId === id) {
+        setActiveConvId(null);
+        setMessages([]);
+      }
+      setConversations(await fetchAiConversations());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete conversation");
     }
-    setConversations(await fetchAiConversations());
   };
 
   if (loading) {
-    return <div className="h-72 rounded-2xl bg-gray-200/70 animate-pulse" aria-busy="true" />;
+    return (
+      <div
+        className="h-72 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60 animate-pulse"
+        aria-busy="true"
+      />
+    );
   }
 
   const connected = Boolean(status?.connected);
@@ -123,10 +133,10 @@ export function AIAgentPage() {
     <div className="space-y-6 animate-fade-in">
       {/* Status Banner */}
       <div className="glass-card-dark p-6 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-gradient-to-br from-finora-blue/30 to-finora-violet/30 blur-3xl" />
+        <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-gradient-to-br from-[#0757C8]/30 to-[#00C9F5]/20 blur-3xl" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-finora-blue to-finora-violet flex items-center justify-center text-xl">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0757C8] to-[#00C9F5] flex items-center justify-center text-xl shadow-sm">
               🤖
             </div>
             <div>
@@ -136,10 +146,10 @@ export function AIAgentPage() {
               <div className="flex items-center gap-2 mt-0.5">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    connected ? "bg-finora-emerald" : "bg-amber-400"
+                    connected ? "bg-emerald-400" : "bg-[#F5B928]"
                   }`}
                 />
-                <span className="text-xs font-semibold text-gray-200">
+                <span className="text-xs font-semibold text-[#D4E4FF]">
                   {connected
                     ? `Connected · ${status?.provider} (${status?.model})`
                     : `Disconnected · ${status?.reason || "Ollama unavailable"}`}
@@ -148,12 +158,12 @@ export function AIAgentPage() {
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-[#D4E4FF] cursor-pointer">
             <input
               type="checkbox"
               checked={persistHistory}
               onChange={(e) => setPersistHistory(e.target.checked)}
-              className="rounded"
+              className="rounded accent-[#00C9F5]"
             />
             Save conversation history
           </label>
@@ -161,16 +171,22 @@ export function AIAgentPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200"
+        >
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
         {/* Saved Conversations */}
-        <div className="lg:col-span-1 glass-card p-4 space-y-3">
+        <div className="lg:col-span-1 min-w-0 glass-card p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
+            <h2
+              className="text-xs font-bold uppercase tracking-wide"
+              style={{ color: "var(--text-primary)" }}
+            >
               History
             </h2>
             <button
@@ -179,13 +195,13 @@ export function AIAgentPage() {
                 setActiveConvId(null);
                 setMessages([]);
               }}
-              className="text-[11px] font-semibold text-finora-blue hover:underline"
+              className="text-[11px] font-semibold text-[#00C9F5] hover:text-[#8DEEFF] hover:underline"
             >
               + New Chat
             </button>
           </div>
           {conversations.length === 0 ? (
-            <p className="text-[11px] text-gray-500 py-4 text-center">
+            <p className="text-[11px] py-4 text-center" style={{ color: "var(--text-muted)" }}>
               No saved conversations.
             </p>
           ) : (
@@ -193,11 +209,16 @@ export function AIAgentPage() {
               {conversations.map((c) => (
                 <div
                   key={c.id}
-                  className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs ${
+                  className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs border transition-colors ${
                     activeConvId === c.id
-                      ? "bg-blue-50 text-finora-blue font-semibold"
-                      : "hover:bg-gray-100 text-gray-700"
+                      ? "bg-[#00C9F5]/14 border-[#00C9F5]/35 text-[#8DEEFF] font-semibold"
+                      : "border-transparent hover:bg-white/[0.04]"
                   }`}
+                  style={
+                    activeConvId === c.id
+                      ? undefined
+                      : { color: "var(--text-secondary)" }
+                  }
                 >
                   <button
                     type="button"
@@ -209,7 +230,8 @@ export function AIAgentPage() {
                   <button
                     type="button"
                     onClick={() => void handleDeleteConv(c.id)}
-                    className="text-[10px] text-gray-400 hover:text-red-500"
+                    className="text-[10px] hover:text-rose-400 flex-shrink-0"
+                    style={{ color: "var(--text-muted)" }}
                     aria-label="Delete conversation"
                   >
                     ✕
@@ -221,7 +243,7 @@ export function AIAgentPage() {
         </div>
 
         {/* Chat Area */}
-        <div className="lg:col-span-3 glass-card p-6 flex flex-col space-y-4 min-h-[420px]">
+        <div className="lg:col-span-3 min-w-0 glass-card p-6 flex flex-col space-y-4 min-h-[420px]">
           <div className="flex flex-wrap gap-2">
             {QUICK_PROMPTS.map((q) => (
               <button
@@ -229,7 +251,12 @@ export function AIAgentPage() {
                 type="button"
                 disabled={sending}
                 onClick={() => void handleSend(q)}
-                className="text-[11px] rounded-full border border-gray-200 bg-white px-3 py-1 hover:bg-gray-50 text-gray-700"
+                className="text-[11px] rounded-full border px-3 py-1 transition-colors hover:border-[#00C9F5]/50 disabled:opacity-50"
+                style={{
+                  background: "var(--bg-surface-subtle)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
               >
                 {q}
               </button>
@@ -238,7 +265,7 @@ export function AIAgentPage() {
 
           <div className="flex-1 space-y-3 overflow-y-auto max-h-[420px] pr-1">
             {messages.length === 0 ? (
-              <p className="text-xs text-gray-500 py-12 text-center">
+              <p className="text-xs py-12 text-center" style={{ color: "var(--text-muted)" }}>
                 Ask about your portfolio, goals, risk concentration, or data freshness.
                 Responses are grounded in PostgreSQL records and never fabricate prices.
               </p>
@@ -246,22 +273,37 @@ export function AIAgentPage() {
               messages.map((m, i) => (
                 <div
                   key={i}
-                  className={`rounded-2xl p-4 text-xs leading-relaxed ${
+                  className={`rounded-2xl p-4 text-xs leading-relaxed border ${
                     m.role === "user"
-                      ? "bg-finora-blue text-white ml-8"
-                      : "bg-gray-50 border border-gray-200/80 text-gray-800 mr-4"
+                      ? "bg-[#087BEE] border-[#00C9F5]/40 text-white ml-6 sm:ml-8"
+                      : "mr-2 sm:mr-4"
                   }`}
+                  style={
+                    m.role === "user"
+                      ? undefined
+                      : {
+                          background: "var(--bg-surface-subtle)",
+                          borderColor: "var(--border-subtle)",
+                          color: "var(--text-primary)",
+                        }
+                  }
                 >
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.sources && (
-                    <div className="mt-3 pt-2 border-t border-gray-200/80 text-[10px] text-gray-500 space-y-0.5">
+                    <div
+                      className="mt-3 pt-2 border-t text-[10px] space-y-0.5"
+                      style={{
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
                       <p>
-                        <strong>Source:</strong> {m.sources.portfolioBasis} ·{" "}
-                        <strong>Freshness:</strong> {m.sources.freshnessSummary}
+                        <strong className="text-[#8DEEFF]">Source:</strong> {m.sources.portfolioBasis} ·{" "}
+                        <strong className="text-[#8DEEFF]">Freshness:</strong> {m.sources.freshnessSummary}
                       </p>
                       {m.sources.unavailableMetrics.length > 0 && (
                         <p>
-                          <strong>Unavailable:</strong>{" "}
+                          <strong className="text-[#FFD86B]">Unavailable:</strong>{" "}
                           {m.sources.unavailableMetrics.join("; ")}
                         </p>
                       )}
@@ -277,19 +319,25 @@ export function AIAgentPage() {
               e.preventDefault();
               void handleSend();
             }}
-            className="flex gap-2 pt-2 border-t border-gray-100"
+            className="flex gap-2 pt-3 border-t"
+            style={{ borderColor: "var(--border-subtle)" }}
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask Finora AI about your paper portfolio..."
-              className="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs"
+              className="flex-1 min-w-0 rounded-xl border px-3.5 py-2.5 text-xs outline-none focus:border-[#00C9F5]"
+              style={{
+                background: "var(--bg-input)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="btn-primary text-xs px-5 disabled:opacity-50"
+              className="btn-primary text-xs px-5 disabled:opacity-50 flex-shrink-0"
             >
               {sending ? "Thinking..." : "Send"}
             </button>
