@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { FinoraBrandLogo } from "./FinoraBrandLogo";
+import { NivoraEndorsement } from "./NivoraEndorsement";
 
 function NavIcon({ name }: { name: string }) {
   const cls = "w-4 h-4 flex-shrink-0";
@@ -181,9 +182,16 @@ export function Sidebar({
         } gap-2`}
         style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
       >
-        <NavLink to="/" onClick={onClose} className="block focus:outline-none">
-          <FinoraBrandLogo size="md" collapsed={collapsed} surface="dark" />
-        </NavLink>
+        <div className={collapsed ? "flex justify-center" : "space-y-1.5 min-w-0"}>
+          <NavLink to="/" onClick={onClose} className="block focus:outline-none">
+            <FinoraBrandLogo size="md" collapsed={collapsed} surface="dark" />
+          </NavLink>
+          {!collapsed && (
+            <div className="pl-1">
+              <NivoraEndorsement variant="header" />
+            </div>
+          )}
+        </div>
         {onToggleCollapse && (
           <button
             type="button"
@@ -272,6 +280,9 @@ export function Sidebar({
             <p className="text-[11px] text-[#9EB5DF] leading-relaxed">
               ₹0-cost local AI &amp; PostgreSQL wealth engine. No live orders.
             </p>
+            <div className="mt-2 pt-2 border-t border-[#00C9F5]/15">
+              <NivoraEndorsement variant="about" />
+            </div>
           </div>
         </div>
       )}

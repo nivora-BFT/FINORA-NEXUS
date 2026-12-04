@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { NivoraEndorsement } from "./components/NivoraEndorsement";
 import { FinoraRobot } from "./components/robot/FinoraRobot";
 import { FinancialContextProvider } from "./context/FinancialContextProvider";
 import { RobotProvider } from "./context/RobotContext";
@@ -57,9 +58,12 @@ function RouteFallback() {
           <div className="h-3 w-28 rounded bg-[#00C9F5]/20 animate-pulse" />
           <div className="h-6 w-52 rounded-lg bg-[#0B1F52]/80 animate-pulse" />
         </div>
-        <span className="text-[11px] font-semibold text-[#8DEEFF] tracking-wide">
-          Loading module...
-        </span>
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-[11px] font-semibold text-[#8DEEFF] tracking-wide">
+            Loading module...
+          </span>
+          <NivoraEndorsement variant="header" className="opacity-70" />
+        </div>
       </div>
       <div className="h-64 rounded-2xl border border-[#00C9F5]/15 bg-[#071B49]/60 animate-pulse" />
     </div>

@@ -1,0 +1,32 @@
+PROPRIETARY SOFTWARE LICENSE — ALL RIGHTS RESERVED
+
+Copyright © 2026 NIVORA. All rights reserved.
+
+FINORA NEXUS ("the Software"), including all FINORA-owned source code,
+documentation, user-interface designs, and FINORA/NIVORA-owned brand and
+visual assets, is proprietary software owned by NIVORA.
+
+1. PUBLIC REPOSITORY VISIBILITY & PLATFORM TERMS
+If this repository is hosted publicly on GitHub (including for HOMINGO
+Hackathon Edition 01 evaluation and project showcasing), any limited
+rights to view or interact with the repository on the platform arise
+solely under GitHub's applicable Terms of Service. Public visibility does
+not grant any additional license or permission from NIVORA to
+independently reuse, reproduce, modify, redistribute, sublicense, or
+commercially exploit FINORA-owned software or assets.
+
+2. RESTRICTIONS
+Except as expressly permitted by applicable mandatory law or with prior
+written permission from NIVORA, you may not:
+- Copy, reproduce, or redistribute the Software or any portion thereof;
+- Modify, adapt, translate, or create derivative works from the Software;
+- Sublicense, lease, rent, or use the Software for commercial purposes;
+- Use FINORA or NIVORA trademarks, logos, or mascot artwork without
+  express written authorization.
+
+3. THIRD-PARTY COMPONENTS
+This proprietary license applies solely to FINORA-owned code and
+FINORA/NIVORA-owned assets. It does not claim ownership over, nor does
+it override the license terms or attribution requirements of, any
+third-party open-source packages, fonts, AI models/runtimes, or external
+market-data feeds referenced or used alongside the Software.

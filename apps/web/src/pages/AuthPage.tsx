@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { FinoraBrandLogo } from "../components/FinoraBrandLogo";
+import { NivoraEndorsement } from "../components/NivoraEndorsement";
 import {
   changePasswordLocal,
   fetchAuthMe,
@@ -97,6 +99,11 @@ export function AuthPage() {
 
   return (
     <div className="space-y-6 animate-fade-in max-w-2xl mx-auto">
+      <div className="flex flex-col items-center gap-2 pt-1">
+        <FinoraBrandLogo size="md" surface="auto" />
+        <NivoraEndorsement variant="auth" />
+      </div>
+
       {message && (
         <div
           role="status"

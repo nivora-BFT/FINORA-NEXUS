@@ -21,8 +21,10 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Docker volumes
+# Docker volumes & local backups
 pgdata/
+backups/
+*.dump
 
 # Logs
 *.log

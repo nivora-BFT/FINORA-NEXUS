@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { fetchAuthMe, fetchMarketWatch } from "../lib/api";
 import { Sidebar } from "./Sidebar";
 import { FinoraBrandLogo } from "./FinoraBrandLogo";
+import { NivoraEndorsement } from "./NivoraEndorsement";
 import { ThemeToggle } from "./ThemeToggle";
 
 const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
@@ -132,8 +133,11 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 ☰
               </button>
-              <div className="lg:hidden">
+              <div className="lg:hidden flex items-center gap-2.5 min-w-0">
                 <FinoraBrandLogo size="sm" />
+                <span className="hidden sm:inline-flex">
+                  <NivoraEndorsement variant="header" />
+                </span>
               </div>
 
               <div className="hidden lg:block min-w-0 mr-2">
@@ -229,11 +233,22 @@ export function Layout({ children }: { children: ReactNode }) {
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24 max-w-[1540px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-8 max-w-[1540px] w-full mx-auto">
           <div key={pathname} className="animate-fade-in">
             {children}
           </div>
         </main>
+
+        {/* Subtle Parent-Brand Footer */}
+        <footer
+          className="px-4 sm:px-6 lg:px-8 pt-4 pb-20 sm:pb-6 border-t max-w-[1540px] w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <NivoraEndorsement variant="footer" />
+          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+            Paper &amp; educational wealth terminal · Reference pricing only
+          </span>
+        </footer>
       </div>
     </div>
   );
