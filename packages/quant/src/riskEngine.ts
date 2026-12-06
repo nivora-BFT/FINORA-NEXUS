@@ -1,7 +1,7 @@
 export interface RiskHoldingInput {
   ticker: string;
   assetClass: string;
-  currentValue: number;
+  currentValue: number | null;
 }
 
 export interface StressScenarioResult {
@@ -22,6 +22,7 @@ export function computeLiquidityBreakdown(
   let lockedOrIlliquid = 0;
 
   for (const h of holdings) {
+    if (h.currentValue === null || !Number.isFinite(h.currentValue)) continue;
     if (["ppf", "nps", "real_estate", "fixed_deposit"].includes(h.assetClass)) {
       lockedOrIlliquid += h.currentValue;
     } else if (h.assetClass === "cash") {
@@ -71,6 +72,7 @@ export function runDeterministicStressTests(
   return scenarios.map((sc) => {
     let postHoldings = 0;
     for (const h of holdings) {
+      if (h.currentValue === null || !Number.isFinite(h.currentValue)) continue;
       const shock = sc.shocks[h.assetClass] ?? 0;
       postHoldings += h.currentValue * (1 + shock);
     }

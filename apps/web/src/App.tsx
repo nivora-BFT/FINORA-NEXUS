@@ -1,12 +1,17 @@
-import { Suspense, lazy } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { NivoraEndorsement } from "./components/NivoraEndorsement";
+import { FinoraBrandLogo } from "./components/FinoraBrandLogo";
 import { FinoraRobot } from "./components/robot/FinoraRobot";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { FinancialContextProvider } from "./context/FinancialContextProvider";
 import { RobotProvider } from "./context/RobotContext";
 import { ThemeProvider } from "./context/ThemeContext";
 
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+);
 const Dashboard = lazy(() =>
   import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })),
 );
@@ -70,36 +75,97 @@ function RouteFallback() {
   );
 }
 
+function AuthGateLoader() {
+  return (
+    <div className="min-h-screen bg-[#050E26] text-[#F1F6FF] flex flex-col items-center justify-center gap-4 p-6">
+      <FinoraBrandLogo size="md" surface="dark" />
+      <div className="flex items-center gap-2 text-xs font-semibold text-[#8DEEFF]">
+        <span className="h-2 w-2 rounded-full bg-[#00C9F5] animate-pulse" />
+        Verifying FINORA session...
+      </div>
+      <NivoraEndorsement variant="header" className="opacity-75" />
+    </div>
+  );
+}
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  const location = useLocation();
+
+  if (status === "loading") {
+    return <AuthGateLoader />;
+  }
+
+  if (status === "unauthenticated") {
+    return <Navigate to="/auth" state={{ from: location.pathname + location.search }} replace />;
+  }
+
+  return (
+    <Layout>
+      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+      <FinoraRobot />
+    </Layout>
+  );
+}
+
+function PublicAuthRoute() {
+  const { status } = useAuth();
+  const location = useLocation();
+
+  if (status === "loading") {
+    return <AuthGateLoader />;
+  }
+
+  if (status === "authenticated") {
+    const state = location.state as { from?: string } | null;
+    const target = state?.from && state.from !== "/auth" ? state.from : "/dashboard";
+    return <Navigate to={target} replace />;
+  }
+
+  return (
+    <Suspense fallback={<AuthGateLoader />}>
+      <AuthPage />
+    </Suspense>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
-        <FinancialContextProvider>
-          <RobotProvider>
-            <Layout>
-              <Suspense fallback={<RouteFallback />}>
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/portfolio" element={<PortfolioPage />} />
-                  <Route path="/market-watch" element={<MarketWatchPage />} />
-                  <Route path="/paper-trading" element={<PaperTradingPage />} />
-                  <Route path="/goals" element={<GoalsPage />} />
-                  <Route path="/strategy" element={<StrategyPage />} />
-                  <Route path="/risk" element={<RiskAnalysisPage />} />
-                  <Route path="/transactions" element={<TransactionsPage />} />
-                  <Route path="/activity" element={<ActivityPage />} />
-                  <Route path="/reports" element={<ReportsPage />} />
-                  <Route path="/ai-agent" element={<AIAgentPage />} />
-                  <Route path="/agent-control" element={<AgentControlPage />} />
-                  <Route path="/onboarding" element={<OnboardingPage />} />
-                  <Route path="/auth" element={<AuthPage />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </Suspense>
-            </Layout>
-            <FinoraRobot />
-          </RobotProvider>
-        </FinancialContextProvider>
+        <AuthProvider>
+          <FinancialContextProvider>
+            <RobotProvider>
+              <Routes>
+                <Route
+                  path="/"
+                  element={
+                    <Suspense fallback={<AuthGateLoader />}>
+                      <LandingPage />
+                    </Suspense>
+                  }
+                />
+                <Route path="/auth" element={<PublicAuthRoute />} />
+
+                <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+                <Route path="/portfolio" element={<RequireAuth><PortfolioPage /></RequireAuth>} />
+                <Route path="/market-watch" element={<RequireAuth><MarketWatchPage /></RequireAuth>} />
+                <Route path="/paper-trading" element={<RequireAuth><PaperTradingPage /></RequireAuth>} />
+                <Route path="/goals" element={<RequireAuth><GoalsPage /></RequireAuth>} />
+                <Route path="/strategy" element={<RequireAuth><StrategyPage /></RequireAuth>} />
+                <Route path="/risk" element={<RequireAuth><RiskAnalysisPage /></RequireAuth>} />
+                <Route path="/transactions" element={<RequireAuth><TransactionsPage /></RequireAuth>} />
+                <Route path="/activity" element={<RequireAuth><ActivityPage /></RequireAuth>} />
+                <Route path="/reports" element={<RequireAuth><ReportsPage /></RequireAuth>} />
+                <Route path="/ai-agent" element={<RequireAuth><AIAgentPage /></RequireAuth>} />
+                <Route path="/agent-control" element={<RequireAuth><AgentControlPage /></RequireAuth>} />
+                <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </RobotProvider>
+          </FinancialContextProvider>
+        </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>
   );

@@ -18,6 +18,9 @@ const createGoalSchema = z.object({
   targetAmount: z.number().positive(),
   currentAmount: z.number().min(0).optional(),
   targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date"),
+  priority: z.enum(["high", "medium", "low"]).optional(),
+  monthlyContribution: z.number().min(0).optional(),
+  notes: z.string().trim().max(500).optional(),
 });
 
 const updateGoalParamsSchema = z.object({
@@ -34,7 +37,10 @@ const updateGoalSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date")
       .optional(),
-    status: z.enum(["active", "completed", "paused"]).optional(),
+    priority: z.enum(["high", "medium", "low"]).optional(),
+    monthlyContribution: z.number().min(0).optional(),
+    notes: z.string().trim().max(500).nullable().optional(),
+    status: z.enum(["active", "completed", "paused", "archived"]).optional(),
   })
   .refine((obj) => Object.keys(obj).length > 0, {
     message: "At least one field must be provided to update",

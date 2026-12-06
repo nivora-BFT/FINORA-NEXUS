@@ -62,17 +62,20 @@ async function buildRiskReport(portfolioId?: string, investorId?: string) {
   }
 
   const totalValue = summary.totalValue;
-  const sorted = [...summary.holdings].sort((a, b) => b.currentValue - a.currentValue);
+  const valuedHoldings = summary.holdings.filter((h) => h.currentValue !== null);
+  const sorted = [...valuedHoldings].sort(
+    (a, b) => (b.currentValue ?? 0) - (a.currentValue ?? 0),
+  );
   const largest = sorted[0] ?? null;
   const largestHoldingPct =
     largest && totalValue > 0
-      ? Number(((largest.currentValue / totalValue) * 100).toFixed(2))
+      ? Number((((largest.currentValue ?? 0) / totalValue) * 100).toFixed(2))
       : 0;
   const top3Pct =
     totalValue > 0
       ? Number(
           (
-            (sorted.slice(0, 3).reduce((s, h) => s + h.currentValue, 0) / totalValue) *
+            (sorted.slice(0, 3).reduce((s, h) => s + (h.currentValue ?? 0), 0) / totalValue) *
             100
           ).toFixed(2),
         )
@@ -86,9 +89,9 @@ async function buildRiskReport(portfolioId?: string, investorId?: string) {
     totalValue > 0
       ? Number(
           (
-            (summary.holdings
+            (valuedHoldings
               .filter((h) => h.assetClass === "equity" || h.assetClass === "mutual_fund")
-              .reduce((s, h) => s + h.currentValue, 0) /
+              .reduce((s, h) => s + (h.currentValue ?? 0), 0) /
               totalValue) *
             100
           ).toFixed(2),
@@ -96,7 +99,9 @@ async function buildRiskReport(portfolioId?: string, investorId?: string) {
       : 0;
 
   const weights = [
-    ...summary.holdings.map((h) => (totalValue > 0 ? (h.currentValue / totalValue) * 100 : 0)),
+    ...valuedHoldings.map((h) =>
+      totalValue > 0 ? ((h.currentValue ?? 0) / totalValue) * 100 : 0,
+    ),
     cashPct,
   ];
   const hhiScore = Number(weights.reduce((s, w) => s + w * w, 0).toFixed(2));

@@ -5,8 +5,11 @@ import type {
   PortfolioSummary,
 } from "@finora/shared";
 import {
+  ApiRequestError,
+  type ApiErrorKind,
   addPersonalAmfiInstrument,
   fetchInstrumentHistory,
+  fetchMarketDataPolicyStatus,
   fetchMarketDataStatus,
   fetchPortfolioSummary,
   formatInrCompact,
@@ -14,6 +17,7 @@ import {
   searchAmfiSchemes,
   triggerAmfiIngestion,
 } from "../lib/api";
+import { ApiErrorState } from "../components/ApiErrorState";
 import { StatCard } from "../components/StatCard";
 import { AssetAllocation } from "../components/AssetAllocation";
 
@@ -78,8 +82,12 @@ const FRESHNESS_BADGE: Record<
 export function PortfolioPage() {
   const [portfolio, setPortfolio] = useState<PortfolioSummary | null>(null);
   const [marketData, setMarketData] = useState<MarketDataOverview | null>(null);
+  const [marketDataRestricted, setMarketDataRestricted] = useState(false);
+  const [marketDataError, setMarketDataError] = useState<string | null>(null);
+  const [amfiAuthorized, setAmfiAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<ApiErrorKind | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [amfiQuery, setAmfiQuery] = useState("");
@@ -93,14 +101,49 @@ export function PortfolioPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setErrorKind(null);
+    setMarketDataRestricted(false);
+    setMarketDataError(null);
     try {
-      const [sum, md] = await Promise.all([
+      const [sumRes, policyRes] = await Promise.allSettled([
         fetchPortfolioSummary(),
-        fetchMarketDataStatus(),
+        fetchMarketDataPolicyStatus(),
       ]);
-      setPortfolio(sum);
-      setMarketData(md);
+
+      if (sumRes.status === "rejected") {
+        throw sumRes.reason;
+      }
+      setPortfolio(sumRes.value);
+
+      const policy = policyRes.status === "fulfilled" ? policyRes.value : null;
+      const amfiPolicy = policy?.providers.find((p) => p.code === "AMFI");
+      const isPublic = policy?.deploymentMode === "public";
+      const canUseAmfi =
+        !isPublic &&
+        Boolean(amfiPolicy?.entitlements.personal_local_display?.permitted) &&
+        Boolean(amfiPolicy?.entitlements.storage_historical_retention?.permitted);
+      setAmfiAuthorized(canUseAmfi);
+
+      if (isPublic) {
+        setMarketData(null);
+        setMarketDataRestricted(true);
+      } else {
+        try {
+          const md = await fetchMarketDataStatus();
+          setMarketData(md);
+        } catch (err) {
+          setMarketData(null);
+          if (err instanceof ApiRequestError && err.status === 403) {
+            setMarketDataRestricted(true);
+          } else {
+            setMarketDataError(
+              err instanceof Error ? err.message : "Failed to load market-data status",
+            );
+          }
+        }
+      }
     } catch (err) {
+      setErrorKind(err instanceof ApiRequestError ? err.kind : "http");
       setError(err instanceof Error ? err.message : "Failed to load portfolio");
     } finally {
       setLoading(false);
@@ -172,17 +215,12 @@ export function PortfolioPage() {
 
   if (error || !portfolio) {
     return (
-      <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
-          Unable to load Portfolio
-        </p>
-        <p className="text-xs mt-1 mb-4" style={{ color: "var(--text-muted)" }}>
-          {error}
-        </p>
-        <button onClick={() => void load()} className="btn-primary text-xs">
-          Retry
-        </button>
-      </div>
+      <ApiErrorState
+        title="Unable to load Portfolio"
+        error={error}
+        errorKind={errorKind}
+        onRetry={() => void load()}
+      />
     );
   }
 
@@ -286,7 +324,13 @@ export function PortfolioPage() {
                         </td>
                         <td className="py-3 pr-3 font-mono tabular-nums">{h.quantity}</td>
                         <td className="py-3 pr-3 whitespace-nowrap">
-                          <p className="font-mono tabular-nums">{formatInrExact(h.currentPrice)}</p>
+                          <p className="font-mono tabular-nums">
+                            {h.currentPrice !== null
+                              ? formatInrExact(h.currentPrice)
+                              : h.valuationStatus === "RESTRICTED"
+                                ? "RESTRICTED"
+                                : "UNAVAILABLE"}
+                          </p>
                           <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
                             {h.priceSource}
                           </p>
@@ -311,19 +355,31 @@ export function PortfolioPage() {
                           className="py-3 pr-3 font-bold tabular-nums whitespace-nowrap"
                           style={{ color: "var(--text-primary)" }}
                         >
-                          {formatInrCompact(h.currentValue)}
+                          {h.currentValue !== null ? (
+                            formatInrCompact(h.currentValue)
+                          ) : (
+                            <span className="text-[11px] text-amber-300">
+                              {h.valuationStatus === "RESTRICTED" ? "Restricted" : "Unavailable"}
+                            </span>
+                          )}
                         </td>
                         <td
                           className={`py-3 font-semibold tabular-nums whitespace-nowrap ${
-                            h.unrealizedPnl > 0
+                            h.unrealizedPnl !== null && h.unrealizedPnl > 0
                               ? "text-[#34d399]"
-                              : h.unrealizedPnl < 0
+                              : h.unrealizedPnl !== null && h.unrealizedPnl < 0
                                 ? "text-rose-400"
                                 : "text-[#8FA6CF]"
                           }`}
                         >
-                          {h.unrealizedPnl > 0 ? "+" : ""}
-                          {formatInrCompact(h.unrealizedPnl)} ({h.unrealizedPnlPct.toFixed(2)}%)
+                          {h.unrealizedPnl !== null && h.unrealizedPnlPct !== null ? (
+                            <>
+                              {h.unrealizedPnl > 0 ? "+" : ""}
+                              {formatInrCompact(h.unrealizedPnl)} ({h.unrealizedPnlPct.toFixed(2)}%)
+                            </>
+                          ) : (
+                            "Unavailable"
+                          )}
                         </td>
                       </tr>
                     );
@@ -341,7 +397,44 @@ export function PortfolioPage() {
           />
 
           {/* Market Data & Ingestion Transparency */}
-          {marketData && (
+          {marketDataRestricted && (
+            <div className="glass-card p-6 space-y-2 border border-rose-400/25 bg-rose-500/[0.05]">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                  Market Data Providers
+                </h3>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-rose-500/15 text-rose-300 border-rose-400/35">
+                  RESTRICTED
+                </span>
+              </div>
+              <p className="text-xs text-rose-200 font-medium">
+                Personal AMFI feed disabled in Public Mode
+              </p>
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                AMFI NAVAll.txt is cleared for personal/local non-commercial use only. Public multi-user redistribution is restricted; paper portfolio holdings remain available.
+              </p>
+            </div>
+          )}
+
+          {!marketDataRestricted && marketDataError && (
+            <div className="glass-card p-6 space-y-2 border border-amber-400/25">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                  Market Data Providers
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  className="btn-secondary text-[11px] px-2.5 py-1"
+                >
+                  Retry
+                </button>
+              </div>
+              <p className="text-[11px] text-amber-200">{marketDataError}</p>
+            </div>
+          )}
+
+          {!marketDataRestricted && marketData && (
             <div className="glass-card p-6 space-y-3 min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -352,14 +445,16 @@ export function PortfolioPage() {
                     Official free daily NAV feed (personal/non-commercial)
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => void handleAmfiSync()}
-                  className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-50 flex-shrink-0"
-                >
-                  {syncing ? "Syncing..." : "Sync AMFI NAVs"}
-                </button>
+                {amfiAuthorized && (
+                  <button
+                    type="button"
+                    disabled={syncing}
+                    onClick={() => void handleAmfiSync()}
+                    className="btn-secondary text-[11px] px-3 py-1.5 disabled:opacity-50 flex-shrink-0"
+                  >
+                    {syncing ? "Syncing..." : "Sync AMFI NAVs"}
+                  </button>
+                )}
               </div>
 
               {syncMessage && (
@@ -398,34 +493,35 @@ export function PortfolioPage() {
               )}
 
               {/* AMFI Scheme Search (Personal/Local Use) */}
-              <div
-                className="pt-3 border-t space-y-2.5 min-w-0"
-                style={{ borderColor: "var(--border-subtle)" }}
-              >
-                <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>
-                  AMFI Scheme Search (Personal/Local Use)
-                </p>
-                <form onSubmit={(e) => void handleAmfiSearch(e)} className="flex gap-2 min-w-0">
-                  <input
-                    type="text"
-                    value={amfiQuery}
-                    onChange={(e) => setAmfiQuery(e.target.value)}
-                    placeholder="Search scheme name or code..."
-                    className="flex-1 min-w-0 rounded-xl border px-3 py-1.5 text-xs outline-none focus:border-[#00C9F5]"
-                    style={{
-                      background: "var(--bg-input)",
-                      borderColor: "var(--border-subtle)",
-                      color: "var(--text-primary)",
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={searchingAmfi}
-                    className="btn-secondary text-[11px] px-3 py-1.5 flex-shrink-0"
-                  >
-                    {searchingAmfi ? "..." : "Search"}
-                  </button>
-                </form>
+              {amfiAuthorized && (
+                <div
+                  className="pt-3 border-t space-y-2.5 min-w-0"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>
+                    AMFI Scheme Search (Personal/Local Use)
+                  </p>
+                  <form onSubmit={(e) => void handleAmfiSearch(e)} className="flex gap-2 min-w-0">
+                    <input
+                      type="text"
+                      value={amfiQuery}
+                      onChange={(e) => setAmfiQuery(e.target.value)}
+                      placeholder="Search scheme name or code..."
+                      className="flex-1 min-w-0 rounded-xl border px-3 py-1.5 text-xs outline-none focus:border-[#00C9F5]"
+                      style={{
+                        background: "var(--bg-input)",
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-primary)",
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={searchingAmfi}
+                      className="btn-secondary text-[11px] px-3 py-1.5 flex-shrink-0"
+                    >
+                      {searchingAmfi ? "..." : "Search"}
+                    </button>
+                  </form>
 
                 {amfiResults.length > 0 && (
                   <div className="w-full max-h-48 overflow-y-auto overflow-x-hidden space-y-1.5 pr-0.5">
@@ -478,6 +574,7 @@ export function PortfolioPage() {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
         </div>

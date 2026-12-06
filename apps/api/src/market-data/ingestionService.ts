@@ -17,6 +17,10 @@ import {
 import { AppError } from "../services/portfolioService.js";
 import { AmfiNavAdapter, parseAmfiNavText } from "./amfiAdapter.js";
 import { evaluateFreshness } from "./freshness.js";
+import {
+  defaultPolicyGuard,
+  evaluateInstrumentProvenance,
+} from "./policyGuard.js";
 import type {
   IngestionSummary,
   MarketDataProviderAdapter,
@@ -68,6 +72,18 @@ export async function ingestParsedFeed(
   adapter: MarketDataProviderAdapter,
   parsed: ParsedFeedResult,
 ): Promise<IngestionSummary> {
+  const scope = adapter.providerCode === "AMFI" ? "MUTUAL_FUND" : "*";
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: adapter.providerCode,
+    usageCategory: "storage_historical_retention",
+    instrumentScope: scope,
+  });
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: adapter.providerCode,
+    usageCategory: defaultPolicyGuard.getDisplayCategory(),
+    instrumentScope: scope,
+  });
+
   const provider = await ensureProviderRegistered(adapter);
 
   const [job] = await db
@@ -234,6 +250,17 @@ export async function ingestParsedFeed(
 }
 
 export async function runAmfiIngestion(injectedRawText?: string): Promise<IngestionSummary> {
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: "storage_historical_retention",
+    instrumentScope: "MUTUAL_FUND",
+  });
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: defaultPolicyGuard.getDisplayCategory(),
+    instrumentScope: "MUTUAL_FUND",
+  });
+
   const adapter = new AmfiNavAdapter();
   try {
     const parsed =
@@ -305,35 +332,60 @@ export async function getMarketDataOverview(): Promise<MarketDataOverview> {
       .orderBy(desc(instrumentPriceHistory.priceDate))
       .limit(1);
 
-    const priceDate = latestObs ? latestObs.obs.priceDate : null;
-    const priceType = latestObs ? latestObs.obs.priceType : null;
+    const obsProviderCode = latestObs?.provider.code ?? null;
+    const obsScope = obsProviderCode === "AMFI" ? "MUTUAL_FUND" : "*";
+    const obsPermitted = obsProviderCode
+      ? defaultPolicyGuard.authorizeDisplay(obsProviderCode, obsScope).permitted
+      : false;
+
+    const priceDate = latestObs && obsPermitted ? latestObs.obs.priceDate : null;
+    const priceType = latestObs && obsPermitted ? latestObs.obs.priceType : null;
+
+    const refProv = evaluateInstrumentProvenance(inst, ["display"]);
+    const rawRefPrice = Number(inst.referencePrice);
+    const hasValidRefPrice = Number.isFinite(rawRefPrice) && rawRefPrice > 0;
+    const safeReferencePrice = refProv.permitted && hasValidRefPrice ? rawRefPrice : null;
 
     instrumentStatuses.push({
       instrumentId: inst.id,
       symbol: inst.symbol,
       name: inst.name,
       assetClass: inst.assetClass as AssetClass,
-      referencePrice: Number(inst.referencePrice),
-      referencePriceSource: inst.priceSource,
-      verifiedPrice: latestObs ? Number(latestObs.obs.price) : null,
+      referencePrice: safeReferencePrice,
+      referencePriceSource: refProv.permitted
+        ? inst.priceSource
+        : refProv.valuationStatus === "RESTRICTED"
+          ? "restricted_public_mode"
+          : "unavailable",
+      valuationStatus:
+        !refProv.permitted
+          ? refProv.valuationStatus
+          : safeReferencePrice === null
+            ? "UNAVAILABLE"
+            : refProv.valuationStatus,
+      verifiedPrice: latestObs && obsPermitted ? Number(latestObs.obs.price) : null,
       priceDate,
-      receivedAt: latestObs ? latestObs.obs.receivedTimestamp.toISOString() : null,
-      providerCode: latestObs ? latestObs.provider.code : null,
+      receivedAt: latestObs && obsPermitted ? latestObs.obs.receivedTimestamp.toISOString() : null,
+      providerCode: obsPermitted ? obsProviderCode : null,
       priceType,
       freshness: evaluateFreshness({ priceDate, priceType }),
     });
   }
 
   return {
-    providers: providers.map((p) => ({
-      code: p.code,
-      name: p.name,
-      dataType: p.dataType,
-      updateFrequency: p.updateFrequency,
-      commercialPermitted: p.commercialPermitted,
-      isEnabled: p.isEnabled,
-      licenseNotes: p.licenseNotes,
-    })),
+    providers: providers.map((p) => {
+      const scope = p.code === "AMFI" ? "MUTUAL_FUND" : "*";
+      const permitted = defaultPolicyGuard.authorizeDisplay(p.code, scope).permitted;
+      return {
+        code: p.code,
+        name: p.name,
+        dataType: p.dataType,
+        updateFrequency: p.updateFrequency,
+        commercialPermitted: p.commercialPermitted,
+        isEnabled: p.isEnabled && permitted,
+        licenseNotes: p.licenseNotes,
+      };
+    }),
     latestJob: latestJobRow
       ? {
           id: latestJobRow.job.id,
@@ -371,20 +423,34 @@ export async function getInstrumentPriceHistory(instrumentId: string) {
     .orderBy(desc(instrumentPriceHistory.priceDate))
     .limit(365);
 
-  return rows.map(({ obs, provider }) => ({
-    id: obs.id,
-    priceDate: obs.priceDate,
-    price: Number(obs.price),
-    currency: obs.currency,
-    priceType: obs.priceType,
-    dataStatus: obs.dataStatus,
-    providerCode: provider.code,
-    sourceReference: obs.sourceReference,
-    receivedTimestamp: obs.receivedTimestamp.toISOString(),
-  }));
+  return rows
+    .filter(({ provider }) => {
+      const scope = provider.code === "AMFI" ? "MUTUAL_FUND" : "*";
+      return (
+        defaultPolicyGuard.authorizeDisplay(provider.code, scope).permitted &&
+        defaultPolicyGuard.authorizeStorage(provider.code, scope).permitted
+      );
+    })
+    .map(({ obs, provider }) => ({
+      id: obs.id,
+      priceDate: obs.priceDate,
+      price: Number(obs.price),
+      currency: obs.currency,
+      priceType: obs.priceType,
+      dataStatus: obs.dataStatus,
+      providerCode: provider.code,
+      sourceReference: obs.sourceReference,
+      receivedTimestamp: obs.receivedTimestamp.toISOString(),
+    }));
 }
 
 export async function searchAmfiSchemes(query: string): Promise<AmfiSchemeItem[]> {
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: defaultPolicyGuard.getDisplayCategory(),
+    instrumentScope: "MUTUAL_FUND",
+  });
+
   const q = query.trim();
   if (!q) return [];
 
@@ -412,6 +478,17 @@ export async function mapInstrumentToAmfiScheme(
   instrumentId: string,
   amfiSchemeCode: string,
 ) {
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: defaultPolicyGuard.getDisplayCategory(),
+    instrumentScope: "MUTUAL_FUND",
+  });
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: "storage_historical_retention",
+    instrumentScope: "MUTUAL_FUND",
+  });
+
   const [scheme] = await db
     .select()
     .from(amfiSchemes)
@@ -468,6 +545,17 @@ export async function mapInstrumentToAmfiScheme(
 }
 
 export async function addPersonalAmfiInstrument(amfiSchemeCode: string) {
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: defaultPolicyGuard.getDisplayCategory(),
+    instrumentScope: "MUTUAL_FUND",
+  });
+  defaultPolicyGuard.assertAuthorized({
+    providerCode: "AMFI",
+    usageCategory: "storage_historical_retention",
+    instrumentScope: "MUTUAL_FUND",
+  });
+
   const [scheme] = await db
     .select()
     .from(amfiSchemes)

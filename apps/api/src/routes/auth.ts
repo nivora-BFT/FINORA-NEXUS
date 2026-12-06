@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { db } from "../db/index.js";
+import { investors } from "../db/schema.js";
 import {
   SESSION_COOKIE_NAME,
   getSessionFromToken,
@@ -10,6 +13,12 @@ import {
   registerInvestor,
   rotatePasswordLocal,
 } from "../services/authService.js";
+import {
+  isFirebaseAuthConfigured,
+  resolveOrProvisionInvestorFromFirebase,
+  verifyBearerFirebaseToken,
+} from "../services/firebaseAuthAdapter.js";
+import { defaultPolicyGuard } from "../market-data/policyGuard.js";
 import { AppError } from "../services/portfolioService.js";
 
 const registerSchema = z.object({
@@ -69,6 +78,9 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post("/api/auth/demo-login", async (req, reply) => {
+    if (defaultPolicyGuard.getDeploymentMode() === "public") {
+      throw new AppError("Demo investor login is disabled in Public Mode.", 403);
+    }
     const result = await loginDemoInvestor(req.ip);
     reply.header("Set-Cookie", formatSessionCookie(result.rawToken, 7 * 24 * 3600));
     return reply.send({
@@ -84,19 +96,108 @@ export async function authRoutes(app: FastifyInstance) {
   app.get("/api/auth/me", async (req, reply) => {
     const cookies = parseCookieHeader(req.headers.cookie);
     const session = await getSessionFromToken(cookies[SESSION_COOKIE_NAME]);
-    return reply.send({
-      success: true,
-      data: session
-        ? {
+    if (session) {
+      return reply.send({
+        success: true,
+        data: {
+          authenticated: true,
+          authMode: "local" as const,
+          investor: session.investor,
+          csrfToken: session.csrfToken,
+        },
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    const authHeader = req.headers.authorization;
+    const verifiedInvestorId =
+      typeof req.headers["x-investor-id"] === "string" ? req.headers["x-investor-id"] : null;
+    if (authHeader && authHeader.startsWith("Bearer ") && verifiedInvestorId) {
+      const [investor] = await db
+        .select({
+          id: investors.id,
+          email: investors.email,
+          fullName: investors.fullName,
+          role: investors.role,
+        })
+        .from(investors)
+        .where(eq(investors.id, verifiedInvestorId))
+        .limit(1);
+      if (investor) {
+        return reply.send({
+          success: true,
+          data: {
             authenticated: true,
-            investor: session.investor,
-            csrfToken: session.csrfToken,
-          }
-        : {
-            authenticated: false,
-            investor: null,
+            authMode: "firebase" as const,
+            investor,
             csrfToken: null,
           },
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
+    return reply.send({
+      success: true,
+      data: {
+        authenticated: false,
+        authMode: null,
+        investor: null,
+        csrfToken: null,
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get("/api/auth/providers", async (_req, reply) => {
+    return reply.send({
+      success: true,
+      data: {
+        localCookieAuth: true,
+        firebaseAuthConfigured: isFirebaseAuthConfigured(),
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.post("/api/auth/firebase/exchange", async (req, reply) => {
+    const verifiedInvestorId =
+      typeof req.headers["x-investor-id"] === "string" ? req.headers["x-investor-id"] : null;
+    if (req.headers.authorization?.startsWith("Bearer ") && verifiedInvestorId) {
+      const [investor] = await db
+        .select({
+          id: investors.id,
+          email: investors.email,
+          fullName: investors.fullName,
+          role: investors.role,
+        })
+        .from(investors)
+        .where(eq(investors.id, verifiedInvestorId))
+        .limit(1);
+      if (investor) {
+        return reply.send({
+          success: true,
+          data: {
+            investor,
+            authMode: "firebase_bearer",
+          },
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
+    const body = (req.body as { idToken?: string } | undefined) ?? {};
+    const authHeader =
+      req.headers.authorization ??
+      (typeof body.idToken === "string" ? `Bearer ${body.idToken}` : undefined);
+    const claims = await verifyBearerFirebaseToken(authHeader);
+    const investor = await resolveOrProvisionInvestorFromFirebase(claims, req.ip);
+    return reply.send({
+      success: true,
+      data: {
+        investor,
+        authMode: "firebase_bearer",
+      },
       timestamp: new Date().toISOString(),
     });
   });

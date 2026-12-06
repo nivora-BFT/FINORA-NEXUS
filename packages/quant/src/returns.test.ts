@@ -144,6 +144,16 @@ describe("annualizedVolatility & maxDrawdown", () => {
 
   it("returns null when fewer than 2 observations exist", () => {
     assert.equal(annualizedVolatility([0.01]), null);
+    assert.equal(annualizedVolatility([]), null);
     assert.equal(maxDrawdown([100]), null);
+    assert.equal(maxDrawdown([]), null);
+  });
+
+  it("handles incomplete or missing-data inputs safely without throwing", () => {
+    assert.equal(moneyWeightedReturnXirr([]), null);
+    assert.equal(moneyWeightedReturnXirr([{ date: "2025-01-01", amount: -1000 }]), null);
+    assert.equal(cagr(-100, 100, 2), 0);
+    assert.equal(cagr(100, -50, 2), 0);
+    assert.equal(timeWeightedReturn([Number.NaN]), null);
   });
 });

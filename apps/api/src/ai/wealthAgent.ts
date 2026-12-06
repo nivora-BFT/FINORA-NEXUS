@@ -8,6 +8,7 @@ import { db } from "../db/index.js";
 import { aiConversations, aiMessages } from "../db/schema.js";
 import { getMarketDataOverview } from "../market-data/ingestionService.js";
 import { getPortfolioPerformanceHistory } from "../market-data/performanceService.js";
+import { defaultPolicyGuard } from "../market-data/policyGuard.js";
 import {
   AppError,
   getPortfolioSummary,
@@ -47,18 +48,27 @@ export async function buildGroundedPortfolioContext(
     getPortfolioPerformanceHistory(portfolioId, investorId),
   ]);
 
-  const sortedHoldings = [...summary.holdings].sort(
-    (a, b) => b.currentValue - a.currentValue,
+  const valuedHoldings = summary.holdings.filter((h) => h.currentValue !== null);
+  const sortedHoldings = [...valuedHoldings].sort(
+    (a, b) => (b.currentValue ?? 0) - (a.currentValue ?? 0),
   );
   const largestHolding = sortedHoldings[0] ?? null;
   const largestPct =
     largestHolding && summary.totalValue > 0
-      ? Number(((largestHolding.currentValue / summary.totalValue) * 100).toFixed(1))
+      ? Number((((largestHolding.currentValue ?? 0) / summary.totalValue) * 100).toFixed(1))
       : 0;
+
+  const deploymentMode = defaultPolicyGuard.getDeploymentMode();
+  const hasRestrictedHoldings = summary.holdings.some(
+    (h) => h.priceSource === "restricted_public_mode",
+  );
 
   const unavailableMetrics = [
     "Sharpe & Sortino Ratios (no risk-free / return series)",
     "Portfolio Beta (no benchmark covariance series)",
+    ...(hasRestrictedHoldings
+      ? ["Personal market-feed valuations (restricted in Public Mode)"]
+      : []),
     ...(performance.hasVerifiedHistory
       ? []
       : [
@@ -89,6 +99,11 @@ export async function buildGroundedPortfolioContext(
   };
 
   const factSheet = {
+    deploymentMode,
+    valuationStatus: summary.valuationStatus ?? "COMPLETE",
+    restrictedHoldingsCount: summary.restrictedHoldingsCount ?? 0,
+    restrictedInvestedInr: summary.restrictedInvestedValue ?? 0,
+    valuedInvestedInr: summary.valuedInvestedValue ?? summary.totalInvested,
     portfolioName: summary.portfolioName,
     currency: summary.currency,
     isIllustrative: summary.isIllustrative,
@@ -106,17 +121,21 @@ export async function buildGroundedPortfolioContext(
           weightPct: largestPct,
         }
       : null,
-    holdings: summary.holdings.map((h) => ({
-      symbol: h.ticker,
-      name: h.name,
-      assetClass: h.assetClass,
-      quantity: h.quantity,
-      avgCostInr: h.avgCostPrice,
-      refPriceInr: h.currentPrice,
-      priceSource: h.priceSource,
-      valueInr: h.currentValue,
-      unrealizedPnlPct: h.unrealizedPnlPct,
-    })),
+    holdings: summary.holdings.map((h) => {
+      const isUnavailable = h.valuationStatus === "RESTRICTED" || h.currentPrice === null;
+      return {
+        symbol: h.ticker,
+        name: h.name,
+        assetClass: h.assetClass,
+        quantity: h.quantity,
+        avgCostInr: h.avgCostPrice,
+        refPriceInr: isUnavailable ? null : h.currentPrice,
+        priceSource: h.priceSource,
+        valuationStatus: h.valuationStatus ?? "ILLUSTRATIVE",
+        valueInr: isUnavailable ? null : h.currentValue,
+        unrealizedPnlPct: isUnavailable ? null : h.unrealizedPnlPct,
+      };
+    }),
     goals: summary.goals.map((g) => ({
       name: g.name,
       currentInr: g.currentAmount,

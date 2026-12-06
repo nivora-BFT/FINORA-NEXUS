@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FinancialGoal } from "@finora/shared";
+import type { FinancialGoal, GoalPriority } from "@finora/shared";
 import {
   createGoal,
   fetchGoals,
@@ -23,6 +23,8 @@ export function GoalsPage() {
   const [targetAmount, setTargetAmount] = useState("");
   const [currentAmount, setCurrentAmount] = useState("0");
   const [targetDate, setTargetDate] = useState("2028-12-31");
+  const [priority, setPriority] = useState<GoalPriority>("medium");
+  const [monthlyContribution, setMonthlyContribution] = useState("5000");
   const [creating, setCreating] = useState(false);
 
   // Edit form
@@ -73,6 +75,12 @@ export function GoalsPage() {
       return;
     }
 
+    const monthlyNum = Number(monthlyContribution || "0");
+    if (!Number.isFinite(monthlyNum) || monthlyNum < 0) {
+      setFeedback({ type: "error", message: "Monthly contribution cannot be negative." });
+      return;
+    }
+
     setCreating(true);
     try {
       await createGoal({
@@ -81,6 +89,8 @@ export function GoalsPage() {
         targetAmount: targetNum,
         currentAmount: currentNum,
         targetDate,
+        priority,
+        monthlyContribution: monthlyNum,
       });
       setName("");
       setTargetAmount("");
@@ -251,6 +261,48 @@ export function GoalsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label
+                  htmlFor="goal-priority"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Priority
+                </label>
+                <select
+                  id="goal-priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as GoalPriority)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
+                >
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="goal-monthly"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Monthly SIP (₹)
+                </label>
+                <input
+                  id="goal-monthly"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={monthlyContribution}
+                  onChange={(e) => setMonthlyContribution(e.target.value)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
                   htmlFor="goal-target"
                   className="block text-[11px] font-semibold mb-1"
                   style={{ color: "var(--text-muted)" }}
@@ -284,6 +336,48 @@ export function GoalsPage() {
                   step="any"
                   value={currentAmount}
                   onChange={(e) => setCurrentAmount(e.target.value)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
+                  style={inputStyle}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="goal-priority"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Priority
+                </label>
+                <select
+                  id="goal-priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as GoalPriority)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5]"
+                  style={inputStyle}
+                >
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="goal-monthly"
+                  className="block text-[11px] font-semibold mb-1"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  Monthly SIP (₹)
+                </label>
+                <input
+                  id="goal-monthly"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={monthlyContribution}
+                  onChange={(e) => setMonthlyContribution(e.target.value)}
                   className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
                   style={inputStyle}
                 />
@@ -335,6 +429,7 @@ export function GoalsPage() {
                   <option value="active">Active</option>
                   <option value="paused">Paused</option>
                   <option value="completed">Completed</option>
+                  <option value="archived">Archived</option>
                 </select>
                 <input
                   type="number"
@@ -419,6 +514,19 @@ export function GoalsPage() {
                               >
                                 {goal.name}
                               </p>
+                              {goal.priority && (
+                                <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-full border border-white/15 text-[#D4E4FF]">
+                                  {goal.priority}
+                                </span>
+                              )}
+                              {goal.projectedShortfallInr !== undefined &&
+                                goal.projectedShortfallInr !== null && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full border border-[#F5B928]/30 bg-[#F5B928]/10 text-[#FFD86B] tabular-nums">
+                                    {goal.projectedShortfallInr === 0
+                                      ? "On track (illustrative 10%)"
+                                      : `Est. shortfall ${formatInrCompact(goal.projectedShortfallInr)}`}
+                                  </span>
+                                )}
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-semibold ${statusBadgeCls}`}
                               >

@@ -1,4 +1,5 @@
-import type { ProviderEligibility } from "@finora/shared";
+import type { FinoraDeploymentMode, ProviderEligibility } from "@finora/shared";
+import { defaultPolicyGuard } from "./policyGuard.js";
 
 export interface ProviderMetadata {
   code: string;
@@ -53,7 +54,7 @@ export const INVESTIGATED_PROVIDERS: ProviderMetadata[] = [
     multiUserDisplayAllowed: false,
     commercialRedistributionAllowed: false,
     writtenPermissionRequired: true,
-    activeInFinora: Boolean(process.env.UPSTOX_ACCESS_TOKEN),
+    activeInFinora: false,
     notes:
       "Upstox API Usage Policy prohibits public/multi-user display and virtual paper-trading platforms; restricted to private local owner mode only.",
   },
@@ -270,3 +271,31 @@ export const INDIAN_MARKET_COVERAGE_CATALOG: MarketCoverageDefinition[] = [
     delayNote: "Live exchange feed unavailable at ₹0.",
   },
 ];
+
+/**
+ * Return provider metadata scoped to the server-controlled deployment mode.
+ * Credentials alone never mark a provider active or licensed in public mode.
+ */
+export function getInvestigatedProvidersForMode(
+  mode: FinoraDeploymentMode = defaultPolicyGuard.getDeploymentMode(),
+): ProviderMetadata[] {
+  return INVESTIGATED_PROVIDERS.map((p) => {
+    const scope = p.code === "AMFI" ? "MUTUAL_FUND" : "*";
+    const displayPermitted = defaultPolicyGuard.authorize({
+      providerCode: p.code,
+      usageCategory: mode === "public" ? "public_display" : "personal_local_display",
+      instrumentScope: scope,
+    }).permitted;
+
+    let activeInFinora = false;
+    if (mode === "local" && displayPermitted) {
+      if (p.code === "AMFI") activeInFinora = true;
+      if (p.code === "UPSTOX") activeInFinora = Boolean(process.env.UPSTOX_ACCESS_TOKEN);
+    }
+
+    return {
+      ...p,
+      activeInFinora,
+    };
+  });
+}

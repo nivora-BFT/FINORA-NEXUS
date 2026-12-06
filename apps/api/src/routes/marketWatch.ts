@@ -6,7 +6,11 @@ import {
   getSessionFromToken,
   parseCookieHeader,
 } from "../services/authService.js";
-import { INVESTIGATED_PROVIDERS } from "../market-data/providerRegistry.js";
+import {
+  INVESTIGATED_PROVIDERS,
+  getInvestigatedProvidersForMode,
+} from "../market-data/providerRegistry.js";
+import { defaultPolicyGuard } from "../market-data/policyGuard.js";
 import {
   buildMarketWatchList,
   isIndianMarketOpen,
@@ -22,20 +26,33 @@ export async function marketWatchRoutes(app: FastifyInstance) {
   app.get("/api/market-watch", async (req, reply) => {
     const cookies = parseCookieHeader(req.headers.cookie);
     const session = await getSessionFromToken(cookies[SESSION_COOKIE_NAME]);
-    const allowPrivate =
+    const mode = defaultPolicyGuard.getDeploymentMode();
+
+    const upstoxAllowed =
+      mode === "local" &&
+      defaultPolicyGuard.authorizeDisplay("UPSTOX").permitted &&
       Boolean(process.env.UPSTOX_ACCESS_TOKEN) &&
       (Boolean(session) || process.env.NODE_ENV !== "production");
 
-    const items = await buildMarketWatchList(allowPrivate);
+    const amfiAllowed = defaultPolicyGuard.authorizeDisplay("AMFI", "MUTUAL_FUND").permitted;
+
+    const items = await buildMarketWatchList(upstoxAllowed, amfiAllowed);
     return reply.send({
       success: true,
       data: {
+        deploymentMode: mode,
         marketOpen: isIndianMarketOpen(),
-        activeLiveProviders: INVESTIGATED_PROVIDERS.filter(
-          (p) => p.activeInFinora && p.latencyType === "REAL_TIME",
-        ).map((p) => p.code),
+        activeLiveProviders:
+          mode === "local"
+            ? INVESTIGATED_PROVIDERS.filter(
+                (p) =>
+                  p.activeInFinora &&
+                  p.latencyType === "REAL_TIME" &&
+                  defaultPolicyGuard.authorizeDisplay(p.code).permitted,
+              ).map((p) => p.code)
+            : [],
         wsSubscribers: streamEngine.getSubscriberCount(),
-        providers: INVESTIGATED_PROVIDERS,
+        providers: getInvestigatedProvidersForMode(mode),
         items,
       },
       timestamp: new Date().toISOString(),
@@ -53,8 +70,12 @@ export async function marketWatchRoutes(app: FastifyInstance) {
     }
 
     const subId = randomUUID();
+    const mode = defaultPolicyGuard.getDeploymentMode();
     const allowPrivate =
-      Boolean(process.env.UPSTOX_ACCESS_TOKEN) && Boolean(session);
+      mode === "local" &&
+      defaultPolicyGuard.authorizeDisplay("UPSTOX").permitted &&
+      Boolean(process.env.UPSTOX_ACCESS_TOKEN) &&
+      Boolean(session);
 
     const subscriber = {
       id: subId,

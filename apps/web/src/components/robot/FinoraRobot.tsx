@@ -31,7 +31,7 @@ export function FinoraRobot() {
 
   // On Desktop Dashboard ("/"), the docked right-hand Finora AI Assistant + 3D Robot stage
   // renders Mode B directly inside the 3-column command center when active.
-  const isDashboardDesktop = pathname === "/" && viewportWidth >= 1280;
+  const isDashboardDesktop = pathname === "/dashboard" && viewportWidth >= 1280;
 
   if (state === "MINIMIZED") {
     return <RobotLauncher onRestore={restoreFromMinimized} />;
@@ -39,7 +39,7 @@ export function FinoraRobot() {
 
   // On the Dashboard ("/"), the dedicated AI Companion Stage renders directly inside
   // the Dashboard layout so the full robot is always visible without right-edge clipping.
-  if (pathname === "/" && !isModeB) {
+  if (pathname === "/dashboard" && !isModeB) {
     return null;
   }
 

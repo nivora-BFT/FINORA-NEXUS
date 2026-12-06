@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { defaultPolicyGuard } from "../market-data/policyGuard.js";
 import { getMarketDataOverview } from "../market-data/ingestionService.js";
 import {
   getActivity,
@@ -68,11 +69,16 @@ export async function reportRoutes(app: FastifyInstance) {
     const reconciled =
       Math.abs(summary.holdingsValue + summary.cashAvailable - summary.totalValue) < 0.01;
 
+    const deploymentMode = defaultPolicyGuard.getDeploymentMode();
+
     return reply.send({
       success: true,
       data: {
+        deploymentMode,
         disclaimer:
-          "SIMULATED PAPER STATEMENT — NOT A BROKER OR BANK STATEMENT. Valuations use reference or personal/local feed prices.",
+          deploymentMode === "public"
+            ? "SIMULATED PAPER STATEMENT (PUBLIC MODE) — NOT A BROKER OR BANK STATEMENT. Personal-only AMFI NAVs and private broker feeds are restricted in Public Mode; NSE/BSE live feeds are unavailable at ₹0."
+            : "SIMULATED PAPER STATEMENT — NOT A BROKER OR BANK STATEMENT. Valuations use reference or personal/local feed prices.",
         generatedAt: new Date().toISOString(),
         dateRange: { from: query.from ?? null, to: query.to ?? null },
         reconciliation: {
@@ -113,7 +119,12 @@ export async function reportRoutes(app: FastifyInstance) {
       lines.push(
         "Symbol,Name,AssetClass,Quantity,AvgCostINR,RefPriceINR,CurrentValueINR,UnrealizedPnlINR,PriceSource",
       );
+      const isPublicMode = defaultPolicyGuard.getDeploymentMode() === "public";
       for (const h of summary.holdings) {
+        const restricted =
+          (isPublicMode && h.priceSource === "restricted_public_mode") ||
+          h.valuationStatus === "RESTRICTED";
+        const unavailable = restricted || h.currentPrice === null || h.currentValue === null;
         lines.push(
           [
             h.ticker,
@@ -121,10 +132,14 @@ export async function reportRoutes(app: FastifyInstance) {
             h.assetClass,
             h.quantity,
             h.avgCostPrice,
-            h.currentPrice,
-            h.currentValue,
-            h.unrealizedPnl,
-            h.priceSource,
+            restricted ? "UNAVAILABLE (RESTRICTED)" : unavailable ? "UNAVAILABLE" : h.currentPrice,
+            restricted ? "UNAVAILABLE (RESTRICTED)" : unavailable ? "UNAVAILABLE" : h.currentValue,
+            restricted
+              ? "UNAVAILABLE (RESTRICTED)"
+              : unavailable
+                ? "UNAVAILABLE"
+                : h.unrealizedPnl,
+            restricted ? "RESTRICTED_IN_PUBLIC_MODE" : h.priceSource,
           ]
             .map(csvEscape)
             .join(","),

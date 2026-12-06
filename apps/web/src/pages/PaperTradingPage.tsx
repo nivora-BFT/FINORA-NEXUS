@@ -14,6 +14,7 @@ import {
   fetchTransactions,
   formatInrExact,
   placePaperOrder,
+  simulatePaperCash,
 } from "../lib/api";
 
 export function PaperTradingPage() {
@@ -35,6 +36,8 @@ export function PaperTradingPage() {
   const [confirming, setConfirming] = useState(false);
   const [pendingKey, setPendingKey] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  const [cashAmountInput, setCashAmountInput] = useState("10000");
+  const [cashBusy, setCashBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -84,10 +87,13 @@ export function PaperTradingPage() {
   const effectivePrice =
     orderType === "LIMIT" && limitPriceInput.trim() !== ""
       ? parsedLimit
-      : selectedInstrument?.referencePrice ?? 0;
+      : selectedInstrument?.referencePrice ?? null;
 
   const estimatedValue =
-    Number.isFinite(parsedQty) && parsedQty > 0 && Number.isFinite(effectivePrice)
+    effectivePrice !== null &&
+    Number.isFinite(parsedQty) &&
+    parsedQty > 0 &&
+    Number.isFinite(effectivePrice)
       ? parsedQty * effectivePrice
       : 0;
 
@@ -98,6 +104,9 @@ export function PaperTradingPage() {
     if (!selectedInstrument) return "Select an instrument.";
     if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
       return "Quantity must be greater than 0.";
+    }
+    if (orderType === "MARKET" && selectedInstrument.referencePrice === null) {
+      return "Market reference price is restricted or unavailable for this instrument.";
     }
     if (orderType === "LIMIT" && (!Number.isFinite(parsedLimit) || parsedLimit <= 0)) {
       return "Limit price must be greater than 0.";
@@ -129,6 +138,31 @@ export function PaperTradingPage() {
     }
     setPendingKey(crypto.randomUUID());
     setConfirming(true);
+  };
+
+  const handleCashSim = async (type: "DEPOSIT" | "WITHDRAWAL") => {
+    const amt = Number(cashAmountInput);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setFeedback({ type: "error", message: "Enter a positive paper cash amount." });
+      return;
+    }
+    setCashBusy(true);
+    setFeedback(null);
+    try {
+      await simulatePaperCash({ type, amount: amt });
+      setFeedback({
+        type: "success",
+        message: `Simulated paper ${type.toLowerCase()} of ${formatInrExact(amt)} recorded.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Cash simulation failed",
+      });
+    } finally {
+      setCashBusy(false);
+    }
   };
 
   const handleConfirmSubmit = async () => {
@@ -215,6 +249,34 @@ export function PaperTradingPage() {
           <p className="text-base font-extrabold text-[#FFD86B] tabular-nums">
             {formatInrExact(availableCash)}
           </p>
+          <div className="flex items-center gap-1.5 mt-1.5 sm:justify-end">
+            <input
+              type="number"
+              min="1"
+              step="any"
+              aria-label="Simulated cash amount"
+              value={cashAmountInput}
+              onChange={(e) => setCashAmountInput(e.target.value)}
+              className="w-24 rounded-lg border px-2 py-1 text-[11px] outline-none focus:border-[#00C9F5] tabular-nums"
+              style={inputStyle}
+            />
+            <button
+              type="button"
+              disabled={cashBusy}
+              onClick={() => void handleCashSim("DEPOSIT")}
+              className="btn-secondary text-[10px] px-2 py-1 disabled:opacity-50"
+            >
+              +Deposit
+            </button>
+            <button
+              type="button"
+              disabled={cashBusy}
+              onClick={() => void handleCashSim("WITHDRAWAL")}
+              className="btn-secondary text-[10px] px-2 py-1 disabled:opacity-50"
+            >
+              -Withdraw
+            </button>
+          </div>
         </div>
       </div>
 
@@ -292,13 +354,25 @@ export function PaperTradingPage() {
               >
                 {instruments.map((inst) => (
                   <option key={inst.id} value={inst.id}>
-                    {inst.symbol} — {inst.name} ({formatInrExact(inst.referencePrice)})
+                    {inst.symbol} — {inst.name} (
+                    {inst.referencePrice !== null
+                      ? formatInrExact(inst.referencePrice)
+                      : inst.valuationStatus === "RESTRICTED"
+                        ? "Restricted"
+                        : "Unavailable"}
+                    )
                   </option>
                 ))}
               </select>
               {selectedInstrument && (
                 <p className="text-[10px] mt-1 tabular-nums" style={{ color: "var(--text-muted)" }}>
-                  Reference Price: {formatInrExact(selectedInstrument.referencePrice)} · Source:{" "}
+                  Reference Price:{" "}
+                  {selectedInstrument.referencePrice !== null
+                    ? formatInrExact(selectedInstrument.referencePrice)
+                    : selectedInstrument.valuationStatus === "RESTRICTED"
+                      ? "Restricted in Public Mode"
+                      : "Unavailable"}{" "}
+                  · Source:{" "}
                   <span className="font-mono">{selectedInstrument.priceSource}</span> · Held:{" "}
                   <span className="font-semibold text-[#8DEEFF]">{sellableQty}</span> units
                 </p>
@@ -373,7 +447,12 @@ export function PaperTradingPage() {
                     setLimitPriceInput(e.target.value);
                     setConfirming(false);
                   }}
-                  placeholder={selectedInstrument?.referencePrice.toString()}
+                  placeholder={
+                    selectedInstrument?.referencePrice !== null &&
+                    selectedInstrument?.referencePrice !== undefined
+                      ? selectedInstrument.referencePrice.toString()
+                      : "Enter limit price"
+                  }
                   className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#00C9F5] tabular-nums"
                   style={inputStyle}
                 />
@@ -420,7 +499,8 @@ export function PaperTradingPage() {
               <div className="rounded-xl border border-[#00C9F5]/40 bg-[#00C9F5]/10 p-3.5 space-y-2.5">
                 <p className="text-xs font-bold text-[#8DEEFF] tabular-nums">
                   Confirm Simulated {side}: {parsedQty} {selectedInstrument?.symbol} @{" "}
-                  {formatInrExact(effectivePrice)} ({formatInrExact(estimatedValue)})
+                  {effectivePrice !== null ? formatInrExact(effectivePrice) : "Unavailable"} (
+                  {formatInrExact(estimatedValue)})
                 </p>
                 <div className="flex gap-2">
                   <button

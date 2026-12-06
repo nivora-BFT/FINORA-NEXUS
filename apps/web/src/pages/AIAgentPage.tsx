@@ -13,8 +13,10 @@ import {
 
 const QUICK_PROMPTS = [
   "Summarize my portfolio allocation and cash position.",
-  "Explain my financial goals progress.",
+  "Explain my financial goals progress and projected shortfall.",
   "What risk metrics are available vs unavailable right now?",
+  "Explain volatility, drawdown, and diversification in plain language.",
+  "Explain my data provenance and any restricted or unavailable feeds.",
 ];
 
 export function AIAgentPage() {
@@ -27,6 +29,7 @@ export function AIAgentPage() {
       content: string;
       sources?: AiDataSources | null;
       model?: string | null;
+      connected?: boolean;
     }[]
   >([]);
   const [input, setInput] = useState("");
@@ -80,6 +83,7 @@ export function AIAgentPage() {
           content: res.reply,
           sources: res.sources,
           model: `${res.provider}/${res.model}`,
+          connected: res.connected,
         },
       ]);
       if (persistHistory) {
@@ -288,6 +292,24 @@ export function AIAgentPage() {
                         }
                   }
                 >
+                  {m.role === "assistant" && (
+                    <div className="mb-1.5 flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
+                          m.connected === false
+                            ? "bg-[#F5B928]/14 text-[#FFD86B] border-[#F5B928]/35"
+                            : "bg-purple-500/14 text-purple-200 border-purple-400/35"
+                        }`}
+                      >
+                        {m.connected === false ? "Deterministic Fallback" : "AI-Generated"}
+                      </span>
+                      {m.model && (
+                        <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                          {m.model}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.sources && (
                     <div

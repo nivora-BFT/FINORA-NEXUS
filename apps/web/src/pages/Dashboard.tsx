@@ -7,6 +7,8 @@ import type {
   PortfolioSummary,
 } from "@finora/shared";
 import {
+  ApiRequestError,
+  type ApiErrorKind,
   fetchAgentMandate,
   fetchAgentProposals,
   fetchMarketWatch,
@@ -16,6 +18,7 @@ import {
   fetchRiskReport,
   formatInrCompact,
 } from "../lib/api";
+import { ApiErrorState } from "../components/ApiErrorState";
 import {
   AgentWorkflowPipeline,
   type AgentWorkflowState,
@@ -50,6 +53,7 @@ export function Dashboard() {
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<ApiErrorKind | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
 
   const { pageContext } = useFinancialContext();
@@ -67,6 +71,7 @@ export function Dashboard() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setErrorKind(null);
     try {
       const [
         summary,
@@ -95,6 +100,7 @@ export function Dashboard() {
       );
       setAgentProposals(proposalsRes);
     } catch (err) {
+      setErrorKind(err instanceof ApiRequestError ? err.kind : "http");
       setError(
         err instanceof Error ? err.message : "Failed to load portfolio data",
       );
@@ -132,16 +138,12 @@ export function Dashboard() {
 
   if (error || !portfolio) {
     return (
-      <div className="glass-card p-8 text-center max-w-lg mx-auto mt-10">
-        <p className="text-2xl mb-2">⚠️</p>
-        <h2 className="text-base font-bold">Unable to load portfolio</h2>
-        <p className="text-xs mt-1 mb-5" style={{ color: "var(--text-muted)" }}>
-          {error || "No portfolio data returned from API."}
-        </p>
-        <button onClick={() => void loadData()} className="btn-primary text-xs">
-          Retry
-        </button>
-      </div>
+      <ApiErrorState
+        title="Unable to load portfolio"
+        error={error}
+        errorKind={errorKind}
+        onRetry={() => void loadData()}
+      />
     );
   }
 
@@ -237,12 +239,13 @@ export function Dashboard() {
     })
     .join(" ");
 
-  const sortedByWeight = [...portfolio.holdings].sort(
-    (a, b) => b.currentValue - a.currentValue,
+  const valuedHoldings = portfolio.holdings.filter((h) => h.currentValue !== null);
+  const sortedByWeight = [...valuedHoldings].sort(
+    (a, b) => (b.currentValue ?? 0) - (a.currentValue ?? 0),
   );
   const topHolding = sortedByWeight[0] ?? null;
   const topHoldingPct =
-    topHolding && portfolio.totalValue > 0
+    topHolding && topHolding.currentValue !== null && portfolio.totalValue > 0
       ? ((topHolding.currentValue / portfolio.totalValue) * 100).toFixed(1)
       : "0.0";
   const cashPct =
@@ -499,7 +502,11 @@ export function Dashboard() {
                     {topHolding.name} ({topHoldingPct}%)
                   </p>
                   <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                    Top position valued at {formatInrCompact(topHolding.currentValue)}.
+                    Top position valued at{" "}
+                    {topHolding.currentValue !== null
+                      ? formatInrCompact(topHolding.currentValue)
+                      : "Unavailable"}
+                    .
                   </p>
                 </div>
               )}

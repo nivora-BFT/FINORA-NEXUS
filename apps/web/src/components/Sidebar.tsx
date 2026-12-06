@@ -124,7 +124,7 @@ const NAV_SECTIONS = [
   {
     title: "WEALTH",
     items: [
-      { to: "/", label: "Dashboard", icon: "dashboard" },
+      { to: "/dashboard", label: "Dashboard", icon: "dashboard" },
       { to: "/portfolio", label: "Portfolio", icon: "portfolio" },
       { to: "/market-watch", label: "Market Watch", icon: "market" },
       { to: "/paper-trading", label: "Paper Trading", icon: "trading" },
@@ -183,7 +183,7 @@ export function Sidebar({
         style={{ borderColor: "rgba(141, 238, 255, 0.14)" }}
       >
         <div className={collapsed ? "flex justify-center" : "space-y-1.5 min-w-0"}>
-          <NavLink to="/" onClick={onClose} className="block focus:outline-none">
+          <NavLink to="/dashboard" onClick={onClose} className="block focus:outline-none">
             <FinoraBrandLogo size="md" collapsed={collapsed} surface="dark" />
           </NavLink>
           {!collapsed && (

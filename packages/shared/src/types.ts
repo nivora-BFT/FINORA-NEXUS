@@ -16,10 +16,13 @@ export type AssetClass =
   | "cash";
 
 export type PortfolioStatus = "active" | "archived" | "paper_only";
-export type GoalStatus = "active" | "completed" | "paused";
+export type GoalStatus = "active" | "completed" | "paused" | "archived";
+export type GoalPriority = "high" | "medium" | "low";
 export type OrderSide = "BUY" | "SELL";
 export type OrderType = "MARKET" | "LIMIT";
 export type OrderStatus = "PENDING" | "FILLED" | "CANCELLED" | "REJECTED";
+
+export type ValuationStatus = "VERIFIED" | "ILLUSTRATIVE" | "RESTRICTED" | "UNAVAILABLE";
 
 /** Portfolio holding (paper / illustrative) */
 export interface Holding {
@@ -29,14 +32,15 @@ export interface Holding {
   ticker: string;
   assetClass: AssetClass;
   quantity: number;
-  avgCostPrice: number;       // INR
-  currentPrice: number;       // INR
-  currentValue: number;       // INR
-  unrealizedPnl: number;      // INR
-  unrealizedPnlPct: number;   // percentage
+  avgCostPrice: number;             // INR
+  currentPrice: number | null;      // INR (null when restricted or unavailable)
+  currentValue: number | null;      // INR (null when restricted or unavailable)
+  unrealizedPnl: number | null;     // INR (null when restricted or unavailable)
+  unrealizedPnlPct: number | null;  // percentage (null when restricted or unavailable)
   priceSource: string;
+  valuationStatus?: ValuationStatus;
   isIllustrative: boolean;
-  lastUpdated: string;        // ISO 8601
+  lastUpdated: string;              // ISO 8601
 }
 
 /** Asset allocation slice */
@@ -66,10 +70,78 @@ export interface FinancialGoal {
   targetAmount: number;       // INR
   currentAmount: number;      // INR
   targetDate: string;         // ISO 8601
+  priority?: GoalPriority;
+  monthlyContribution?: number;
+  notes?: string | null;
+  projectedShortfallInr?: number | null;
+  assumptions?: string | null;
   progressPct: number;        // 0-100
   status: GoalStatus;
   icon: string;               // emoji
   isIllustrative: boolean;
+}
+
+export type AgentProposalStatus =
+  | "DRAFT"
+  | "VALIDATING"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "EXECUTING"
+  | "EXECUTED"
+  | "FAILED"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "BLOCKED";
+
+export interface AgentProposalOrder {
+  instrumentId: string;
+  symbol: string;
+  side: "BUY" | "SELL";
+  quantity: number;
+  estimatedValueInr: number;
+  reason: string;
+}
+
+export interface AgentProposalMetadata {
+  expiresAt?: string;
+  approvedAt?: string | null;
+  executedAt?: string | null;
+  rejectionReason?: string | null;
+  cancellationReason?: string | null;
+  cashRequiredInr?: number;
+  riskImpact?: string;
+  goalImpact?: string | null;
+  provenanceSummary?: string;
+  assumptions?: string[];
+  lifecycleHistory?: { status: string; at: string; note?: string }[];
+}
+
+export interface AgentProposalDto {
+  id: string;
+  portfolioId: string;
+  status: AgentProposalStatus | string;
+  proposedOrders: AgentProposalOrder[];
+  policyChecks: { rule: string; passed: boolean; detail: string }[];
+  explanation: string;
+  reconciliationSummary: string | null;
+  metadata?: AgentProposalMetadata;
+  createdAt: string;
+}
+
+export interface LedgerReconciliationReport {
+  portfolioId: string;
+  balanced: boolean;
+  checkedAt: string;
+  cashAvailableInr: number;
+  holdingsCount: number;
+  ordersCount: number;
+  filledOrdersCount: number;
+  transactionsCount: number;
+  holdingsValueInr: number;
+  totalValueInr: number;
+  valuationStatus: "COMPLETE" | "PARTIAL_RESTRICTED" | "UNAVAILABLE";
+  discrepancies: string[];
 }
 
 /** Paper order */
@@ -188,8 +260,9 @@ export interface Instrument {
   assetClass: AssetClass;
   exchange: string;
   currency: string;
-  referencePrice: number;
+  referencePrice: number | null;
   priceSource: string;
+  valuationStatus?: ValuationStatus;
   amfiSchemeCode?: string | null;
 }
 
@@ -198,8 +271,9 @@ export interface InstrumentMarketStatus {
   symbol: string;
   name: string;
   assetClass: AssetClass;
-  referencePrice: number;
+  referencePrice: number | null;
   referencePriceSource: string;
+  valuationStatus?: ValuationStatus;
   verifiedPrice: number | null;
   priceDate: string | null;
   receivedAt: string | null;
@@ -362,8 +436,12 @@ export interface PortfolioSummary {
   holdingsValue: number;      // INR
   cashAvailable: number;      // INR
   totalInvested: number;      // INR
-  totalPnl: number;           // INR
-  totalPnlPct: number;        // percentage
+  totalPnl: number;           // INR (across valued holdings only)
+  totalPnlPct: number;        // percentage (across valued holdings only)
+  valuationStatus?: "COMPLETE" | "PARTIAL_RESTRICTED" | "UNAVAILABLE";
+  restrictedHoldingsCount?: number;
+  restrictedInvestedValue?: number;
+  valuedInvestedValue?: number;
   holdings: Holding[];
   allocation: AllocationSlice[];
   goals: FinancialGoal[];

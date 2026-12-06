@@ -1,16 +1,24 @@
 import type {
+  AgentProposalDto,
   AiChatResponse,
   AiConversationItem,
   AiStatusResponse,
   AmfiSchemeItem,
   ApiResponse,
+  EntitlementEvaluation,
+  EntitlementUsageCategory,
   FinancialGoal,
+  FinoraDeploymentMode,
+  GoalPriority,
   Instrument,
   InvestorProfileAuditItem,
   InvestorProfileDto,
+  LedgerReconciliationReport,
   MarketDataOverview,
+  MarketFeedFreshness,
   MarketWatchItem,
   NormalizedMarketTick,
+  NormalizedOhlcvCandle,
   OrderSide,
   OrderType,
   PaperOrder,
@@ -18,29 +26,111 @@ import type {
   PortfolioActivity,
   PortfolioPerformanceResponse,
   PortfolioSummary,
+  ProviderAvailabilityStatus,
   StrategyProposalDto,
 } from "@finora/shared";
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
+export type ApiErrorKind =
+  | "network"
+  | "backend_unconfigured"
+  | "auth"
+  | "forbidden"
+  | "http"
+  | "invalid_response";
+
+export class ApiRequestError extends Error {
+  status: number;
+  kind: ApiErrorKind;
+  constructor(message: string, status: number, kind: ApiErrorKind = "http") {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}
+
+export function isStaticHostingWithoutApi(): boolean {
+  if (API_BASE) return false;
+  if (typeof window === "undefined") return false;
+  const host = window.location.hostname;
+  return host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]" && !host.endsWith(".local");
+}
 
 let csrfTokenInMemory: string | null = null;
 export function setCsrfToken(token: string | null) {
   csrfTokenInMemory = token;
 }
 
+let firebaseTokenProvider: (() => Promise<string | null>) | null = null;
+export function setFirebaseTokenProvider(provider: (() => Promise<string | null>) | null) {
+  firebaseTokenProvider = provider;
+}
+
 async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(csrfTokenInMemory ? { "X-CSRF-Token": csrfTokenInMemory } : {}),
-      ...(init?.headers || {}),
-    },
-  });
-  const json = (await res.json()) as ApiResponse<T>;
+  if (isStaticHostingWithoutApi()) {
+    throw new ApiRequestError(
+      "No backend API URL is configured for this static deployment (VITE_API_URL is unset).",
+      503,
+      "backend_unconfigured",
+    );
+  }
+
+  const bearerToken = firebaseTokenProvider ? await firebaseTokenProvider().catch(() => null) : null;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(csrfTokenInMemory ? { "X-CSRF-Token": csrfTokenInMemory } : {}),
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+        ...(init?.headers || {}),
+      },
+    });
+  } catch {
+    throw new ApiRequestError(
+      API_BASE
+        ? `Unable to reach the FINORA API at ${API_BASE}. Ensure the backend server is running and CORS allows this origin.`
+        : "Unable to reach the local FINORA API server. Start the backend (`npm run dev:api`) or configure VITE_API_URL.",
+      0,
+      "network",
+    );
+  }
+
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    if (contentType.includes("text/html")) {
+      throw new ApiRequestError(
+        "Backend API unreachable at this origin (received HTML from SPA hosting rewrite). Configure VITE_API_URL to point to a running FINORA Fastify API.",
+        res.status || 503,
+        "backend_unconfigured",
+      );
+    }
+    throw new ApiRequestError(
+      `Unexpected non-JSON response from API (${res.status}).`,
+      res.status,
+      "invalid_response",
+    );
+  }
+
+  let json: ApiResponse<T>;
+  try {
+    json = (await res.json()) as ApiResponse<T>;
+  } catch {
+    throw new ApiRequestError("Invalid JSON response from FINORA API.", res.status, "invalid_response");
+  }
+
   if (!res.ok || !json.success || json.data === undefined) {
-    throw new Error(json.error || `Request failed (${res.status})`);
+    const kind: ApiErrorKind =
+      res.status === 401 ? "auth" : res.status === 403 ? "forbidden" : "http";
+    throw new ApiRequestError(json.error || `Request failed (${res.status})`, res.status, kind);
   }
   return json.data;
 }
@@ -316,47 +406,78 @@ export function updateAgentMandate(payload: {
   });
 }
 
-export function fetchAgentProposals(): Promise<
-  {
-    id: string;
-    status: string;
-    proposedOrders: {
-      instrumentId: string;
-      symbol: string;
-      side: "BUY" | "SELL";
-      quantity: number;
-      estimatedValueInr: number;
-      reason: string;
-    }[];
-    policyChecks: { rule: string; passed: boolean; detail: string }[];
-    explanation: string;
-    reconciliationSummary: string | null;
-    createdAt: string;
-  }[]
-> {
+export function fetchAgentProposals(): Promise<AgentProposalDto[]> {
   return requestApi("/api/agent/proposals");
 }
 
-export function runAgentProposalCycle() {
+export function runAgentProposalCycle(): Promise<AgentProposalDto> {
   return requestApi("/api/agent/run", { method: "POST" });
 }
 
-export function approveAgentProposal(proposalId: string) {
+export function editAgentProposal(
+  proposalId: string,
+  orders: { instrumentId: string; quantity: number }[],
+): Promise<AgentProposalDto> {
+  return requestApi(`/api/agent/proposals/${proposalId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ orders }),
+  });
+}
+
+export function approveAgentProposalOnly(proposalId: string): Promise<AgentProposalDto> {
+  return requestApi(`/api/agent/proposals/${proposalId}/approve`, {
+    method: "POST",
+  });
+}
+
+export function executeAgentProposalOnly(proposalId: string): Promise<AgentProposalDto> {
+  return requestApi(`/api/agent/proposals/${proposalId}/execute`, {
+    method: "POST",
+  });
+}
+
+export function approveAgentProposal(proposalId: string): Promise<AgentProposalDto> {
   return requestApi(`/api/agent/proposals/${proposalId}/approve-execute`, {
     method: "POST",
   });
 }
 
-export function rejectAgentProposal(proposalId: string) {
+export function rejectAgentProposal(proposalId: string, reason?: string) {
   return requestApi(`/api/agent/proposals/${proposalId}/reject`, {
     method: "POST",
+    body: reason ? JSON.stringify({ reason }) : undefined,
+  });
+}
+
+export function cancelAgentProposal(proposalId: string, reason?: string) {
+  return requestApi(`/api/agent/proposals/${proposalId}/cancel`, {
+    method: "POST",
+    body: reason ? JSON.stringify({ reason }) : undefined,
   });
 }
 
 export interface AuthMeResponse {
   authenticated: boolean;
+  authMode?: "local" | "firebase" | null;
   investor: { id: string; email: string; fullName: string; role: string } | null;
   csrfToken: string | null;
+}
+
+export function fetchAuthProviders(): Promise<{
+  localCookieAuth: boolean;
+  firebaseAuthConfigured: boolean;
+}> {
+  return requestApi("/api/auth/providers");
+}
+
+export function exchangeFirebaseToken(idToken: string): Promise<{
+  investor: { id: string; email: string; fullName: string; role: string };
+  authMode: "firebase_bearer";
+}> {
+  return requestApi("/api/auth/firebase/exchange", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
 }
 
 export async function fetchAuthMe(): Promise<AuthMeResponse> {
@@ -442,7 +563,55 @@ export function getCsvExportUrl(type: "holdings" | "transactions" | "activity", 
   return `${API_BASE}/api/reports/export/csv?${qs.toString()}`;
 }
 
+export interface MarketDataPolicyStatusResponse {
+  deploymentMode: FinoraDeploymentMode;
+  providers: {
+    code: string;
+    name: string;
+    activeInFinora: boolean;
+    health: {
+      providerCode: string;
+      providerName: string;
+      configured: boolean;
+      availabilityStatus: ProviderAvailabilityStatus;
+      licensedForCurrentMode: boolean;
+      lastSuccessAt: string | null;
+      lastFailureAt: string | null;
+      lastFailureReason: string | null;
+      dataFreshness: MarketFeedFreshness | null;
+    } | null;
+    entitlements: Record<EntitlementUsageCategory, EntitlementEvaluation>;
+  }[];
+}
+
+export interface CachedCandleReadResponse {
+  providerCode: string;
+  instrumentId: string;
+  interval: "1d" | "15m" | "5m" | "1m";
+  candles: NormalizedOhlcvCandle[];
+  freshness: MarketFeedFreshness;
+  attribution: string;
+}
+
+export function fetchMarketDataPolicyStatus(): Promise<MarketDataPolicyStatusResponse> {
+  return requestApi<MarketDataPolicyStatusResponse>("/api/market-data/policy/status");
+}
+
+export function fetchInstrumentCandles(
+  instrumentId: string,
+  params?: { providerCode?: string; interval?: "1d" | "15m" | "5m" | "1m" },
+): Promise<CachedCandleReadResponse> {
+  const qs = new URLSearchParams();
+  if (params?.providerCode) qs.set("providerCode", params.providerCode);
+  if (params?.interval) qs.set("interval", params.interval);
+  const query = qs.toString();
+  return requestApi<CachedCandleReadResponse>(
+    `/api/market-data/candles/${instrumentId}${query ? `?${query}` : ""}`,
+  );
+}
+
 export function fetchMarketWatch(): Promise<{
+  deploymentMode?: FinoraDeploymentMode;
   marketOpen: boolean;
   activeLiveProviders: string[];
   wsSubscribers: number;
@@ -482,6 +651,22 @@ export function placePaperOrder(payload: {
   });
 }
 
+export function simulatePaperCash(payload: {
+  portfolioId?: string;
+  type: "DEPOSIT" | "WITHDRAWAL";
+  amount: number;
+  note?: string;
+}) {
+  return requestApi("/api/portfolio/cash/simulate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchLedgerReconciliation(): Promise<LedgerReconciliationReport> {
+  return requestApi<LedgerReconciliationReport>("/api/portfolio/reconcile");
+}
+
 export function createGoal(payload: {
   portfolioId?: string;
   name: string;
@@ -489,6 +674,9 @@ export function createGoal(payload: {
   targetAmount: number;
   currentAmount?: number;
   targetDate: string;
+  priority?: GoalPriority;
+  monthlyContribution?: number;
+  notes?: string;
 }): Promise<FinancialGoal> {
   return requestApi<FinancialGoal>("/api/goals", {
     method: "POST",
@@ -504,6 +692,9 @@ export function updateGoal(
     targetAmount?: number;
     currentAmount?: number;
     targetDate?: string;
+    priority?: GoalPriority;
+    monthlyContribution?: number;
+    notes?: string | null;
     status?: FinancialGoal["status"];
   },
 ): Promise<FinancialGoal> {

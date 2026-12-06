@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   fetchMarketWatch,
   fetchPortfolioSummary,
@@ -50,7 +51,7 @@ const ROUTE_DEFAULTS: Record<
     fallbackSummary: string;
   }
 > = {
-  "/": {
+  "/dashboard": {
     pageTitle: "Wealth Dashboard",
     questions: [
       "Summarize my current paper portfolio and top holding",
@@ -189,6 +190,7 @@ const FinancialContext = createContext<FinancialContextValue | null>(null);
 
 export function FinancialContextProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const { status: authStatus, backendStatus } = useAuth();
   const [highlights, setHighlights] = useState<string[]>([]);
   const [dynamicSummary, setDynamicSummary] = useState<string | null>(null);
   const [dynamicExpression, setDynamicExpression] =
@@ -200,6 +202,12 @@ export function FinancialContextProvider({ children }: { children: ReactNode }) 
   }, []);
 
   useEffect(() => {
+    if (authStatus !== "authenticated" || backendStatus !== "online") {
+      setHighlights([]);
+      setDynamicSummary(null);
+      setDynamicExpression(null);
+      return;
+    }
     let cancelled = false;
     const load = async () => {
       try {
@@ -255,7 +263,7 @@ export function FinancialContextProvider({ children }: { children: ReactNode }) 
     return () => {
       cancelled = true;
     };
-  }, [pathname, tick]);
+  }, [pathname, tick, authStatus, backendStatus]);
 
   const value = useMemo<FinancialContextValue>(() => {
     const def = ROUTE_DEFAULTS[pathname] ?? {

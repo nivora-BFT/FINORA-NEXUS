@@ -2,13 +2,14 @@ import { desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  allocationDrift,
   buildPortfolioArchitectModels,
   computeGoalPlan,
 } from "@finora/quant";
 import { db } from "../db/index.js";
 import { portfolioActivity, strategyProposals } from "../db/schema.js";
 import { getInvestorProfile } from "../services/investorProfileService.js";
-import { resolvePortfolio } from "../services/portfolioService.js";
+import { getPortfolioSummary, resolvePortfolio } from "../services/portfolioService.js";
 
 const headerSchema = z.object({
   "x-investor-id": z.string().uuid().optional(),
@@ -47,11 +48,28 @@ export async function strategyRoutes(app: FastifyInstance) {
     const query = querySchema.parse(req.query);
     const headers = headerSchema.parse(req.headers);
     const portfolio = await resolvePortfolio(query.portfolioId, headers["x-investor-id"]);
-    const profile = await getInvestorProfile(portfolio.investorId);
+    const [profile, summary] = await Promise.all([
+      getInvestorProfile(portfolio.investorId),
+      getPortfolioSummary(portfolio.id, headers["x-investor-id"]).catch(() => null),
+    ]);
 
     const models = buildPortfolioArchitectModels({
       excludedAssetClasses: profile.excludedAssetClasses,
     });
+
+    const actualPctByClass = new Map(
+      (summary?.allocation ?? []).map((a) => [a.assetClass, a.percentage]),
+    );
+    const primaryModel = models[0];
+    const driftMap = primaryModel
+      ? allocationDrift(
+          primaryModel.weights.map((w) => ({
+            assetClass: w.assetClass,
+            targetPct: w.weightPct,
+            actualPct: actualPctByClass.get(w.assetClass as never) ?? 0,
+          })),
+        )
+      : new Map<string, number>();
 
     const saved = await db
       .select()
@@ -64,6 +82,15 @@ export async function strategyRoutes(app: FastifyInstance) {
       success: true,
       data: {
         excludedAssetClasses: profile.excludedAssetClasses,
+        riskToleranceBand: profile.riskToleranceBand,
+        availableCashInr: summary?.cashAvailable ?? 0,
+        valuationStatus: summary?.valuationStatus ?? "COMPLETE",
+        activeGoalsCount: (summary?.goals ?? []).filter((g) => g.status === "active").length,
+        currentAllocation: summary?.allocation ?? [],
+        driftFromPrimaryModel: Array.from(driftMap.entries()).map(([assetClass, driftPct]) => ({
+          assetClass,
+          driftPct,
+        })),
         models,
         proposals: saved.map((p) => ({
           id: p.id,

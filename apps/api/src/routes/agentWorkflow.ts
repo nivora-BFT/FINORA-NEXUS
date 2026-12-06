@@ -2,6 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   approveAndExecuteProposal,
+  approveProposal,
+  cancelProposal,
+  editProposal,
+  executeApprovedProposal,
   getOrCreateMandate,
   listAgentProposals,
   rejectProposal,
@@ -28,6 +32,23 @@ const mandatePatchSchema = z.object({
 const proposalParamsSchema = z.object({
   proposalId: z.string().uuid(),
 });
+
+const editProposalSchema = z.object({
+  orders: z
+    .array(
+      z.object({
+        instrumentId: z.string().uuid(),
+        quantity: z.number().positive(),
+      }),
+    )
+    .min(1),
+});
+
+const reasonBodySchema = z
+  .object({
+    reason: z.string().trim().max(400).optional(),
+  })
+  .optional();
 
 export async function agentWorkflowRoutes(app: FastifyInstance) {
   app.get("/api/agent/mandate", async (req, reply) => {
@@ -58,6 +79,28 @@ export async function agentWorkflowRoutes(app: FastifyInstance) {
     return reply.code(201).send({ success: true, data, timestamp: new Date().toISOString() });
   });
 
+  app.patch("/api/agent/proposals/:proposalId", async (req, reply) => {
+    const params = proposalParamsSchema.parse(req.params);
+    const body = editProposalSchema.parse(req.body);
+    const headers = headerSchema.parse(req.headers);
+    const data = await editProposal(params.proposalId, body, headers["x-investor-id"]);
+    return reply.send({ success: true, data, timestamp: new Date().toISOString() });
+  });
+
+  app.post("/api/agent/proposals/:proposalId/approve", async (req, reply) => {
+    const params = proposalParamsSchema.parse(req.params);
+    const headers = headerSchema.parse(req.headers);
+    const data = await approveProposal(params.proposalId, headers["x-investor-id"]);
+    return reply.send({ success: true, data, timestamp: new Date().toISOString() });
+  });
+
+  app.post("/api/agent/proposals/:proposalId/execute", async (req, reply) => {
+    const params = proposalParamsSchema.parse(req.params);
+    const headers = headerSchema.parse(req.headers);
+    const data = await executeApprovedProposal(params.proposalId, headers["x-investor-id"]);
+    return reply.send({ success: true, data, timestamp: new Date().toISOString() });
+  });
+
   app.post("/api/agent/proposals/:proposalId/approve-execute", async (req, reply) => {
     const params = proposalParamsSchema.parse(req.params);
     const headers = headerSchema.parse(req.headers);
@@ -67,8 +110,17 @@ export async function agentWorkflowRoutes(app: FastifyInstance) {
 
   app.post("/api/agent/proposals/:proposalId/reject", async (req, reply) => {
     const params = proposalParamsSchema.parse(req.params);
+    const body = reasonBodySchema.parse(req.body);
     const headers = headerSchema.parse(req.headers);
-    const data = await rejectProposal(params.proposalId, headers["x-investor-id"]);
+    const data = await rejectProposal(params.proposalId, headers["x-investor-id"], body?.reason);
+    return reply.send({ success: true, data, timestamp: new Date().toISOString() });
+  });
+
+  app.post("/api/agent/proposals/:proposalId/cancel", async (req, reply) => {
+    const params = proposalParamsSchema.parse(req.params);
+    const body = reasonBodySchema.parse(req.body);
+    const headers = headerSchema.parse(req.headers);
+    const data = await cancelProposal(params.proposalId, headers["x-investor-id"], body?.reason);
     return reply.send({ success: true, data, timestamp: new Date().toISOString() });
   });
 }

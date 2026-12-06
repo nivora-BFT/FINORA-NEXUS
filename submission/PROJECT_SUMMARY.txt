@@ -1,0 +1,12 @@
+FINORA NEXUS (a NIVORA product) is an AI-powered, deterministic multi-asset wealth intelligence and paper-trading automation terminal built for Indian investors on a ₹0-budget local-first architecture.
+
+THE PROBLEM:
+Retail investors often juggle fragmented spreadsheets, opaque calculators, or generic AI chatbots that hallucinate financial math, blur live vs. stale prices, and lack human-in-the-loop safety controls.
+
+THE SOLUTION:
+FINORA NEXUS separates deterministic quantitative math from AI explanation and enforces strict human approval before any simulated execution:
+1. Deterministic Quant Engine (@finora/quant): Computes CAGR, XIRR, Time-Weighted Return (TWR), SIP future value, allocation drift, annualized volatility, and max drawdown mathematically in TypeScript.
+2. Human-Approved Automation Pipeline: A rule-based Observe -> Analyze -> Plan -> Validate workflow generates rebalancing and paper-order proposals that require explicit investor approval (PROPOSED -> APPROVED -> EXECUTED) under configurable mandate guardrails and kill-switch controls.
+3. Grounded Local AI Companion: Uses local Ollama (qwen3:1.7b) grounded strictly on persisted PostgreSQL portfolio, risk, and market-provenance context, with graceful offline fallback.
+4. Honest Market-Data Provenance: Explicitly distinguishes LIVE, DELAYED, STALE, DEMO, and UNAVAILABLE feeds, with six-part entitlement checks and optional Google Sheets (FINORA_MARKET_FEED) staging.
+5. Security & Paper-Only Safety: Supports Firebase Authentication (Google & Email/Password) and local HttpOnly cookie + CSRF sessions, strict server-side investor isolation, and paper-only INR execution with zero real-money brokerage risk.

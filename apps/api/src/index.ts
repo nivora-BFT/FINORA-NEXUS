@@ -22,12 +22,39 @@ import {
   getSessionFromToken,
   parseCookieHeader,
 } from "./services/authService.js";
+import {
+  type FirebaseTokenVerifier,
+  defaultFirebaseTokenVerifier,
+  isFirebaseAuthConfigured,
+  resolveOrProvisionInvestorFromFirebase,
+  verifyBearerFirebaseToken,
+} from "./services/firebaseAuthAdapter.js";
 import { AppError } from "./services/portfolioService.js";
 
-export async function buildApp(options: { logger?: boolean; enableRateLimit?: boolean } = {}) {
+export async function buildApp(
+  options: {
+    logger?: boolean;
+    enableRateLimit?: boolean;
+    firebaseTokenVerifier?: FirebaseTokenVerifier;
+    requireFirebaseConfigured?: boolean;
+  } = {},
+) {
   const app = Fastify({ logger: options.logger ?? true });
 
-  await app.register(cors, { origin: true, credentials: true });
+  const allowedOriginsRaw = process.env.CORS_ORIGINS?.trim();
+  const allowedOrigins = allowedOriginsRaw
+    ? allowedOriginsRaw.split(",").map((s) => s.trim()).filter(Boolean)
+    : [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://finoranexus.web.app",
+        "https://finoranexus.firebaseapp.com",
+      ];
+
+  await app.register(cors, {
+    origin: process.env.NODE_ENV === "production" ? allowedOrigins : true,
+    credentials: true,
+  });
   await app.register(websocket);
 
   // Security headers
@@ -44,15 +71,17 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
   if (options.enableRateLimit ?? process.env.NODE_ENV !== "test") {
     app.addHook("onRequest", async (req, reply) => {
       if (!req.url.startsWith("/api/auth/")) return;
+      const isReadOnlyMe = req.method === "GET" && req.url.startsWith("/api/auth/me");
+      const maxRequests = isReadOnlyMe ? 300 : 30;
+      const bucketKey = `${req.ip || "local"}:${isReadOnlyMe ? "me" : "auth_mut"}`;
       const now = Date.now();
-      const key = req.ip || "local";
-      const entry = authHits.get(key);
+      const entry = authHits.get(bucketKey);
       if (!entry || now > entry.resetAt) {
-        authHits.set(key, { count: 1, resetAt: now + 60_000 });
+        authHits.set(bucketKey, { count: 1, resetAt: now + 60_000 });
         return;
       }
       entry.count++;
-      if (entry.count > 60) {
+      if (entry.count > maxRequests) {
         return reply.code(429).send({
           success: false,
           error: "Too many authentication requests. Please wait a minute.",
@@ -62,8 +91,19 @@ export async function buildApp(options: { logger?: boolean; enableRateLimit?: bo
     });
   }
 
-  // Session authentication & CSRF enforcement
+  // Session authentication, Firebase Bearer verification & CSRF enforcement
   app.addHook("preHandler", async (req, reply) => {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      delete req.headers["x-investor-id"];
+      const verifier = options.firebaseTokenVerifier ?? defaultFirebaseTokenVerifier;
+      const requireCfg = options.requireFirebaseConfigured ?? isFirebaseAuthConfigured();
+      const claims = await verifyBearerFirebaseToken(authHeader, verifier, requireCfg);
+      const investor = await resolveOrProvisionInvestorFromFirebase(claims, req.ip);
+      req.headers["x-investor-id"] = investor.id;
+      return;
+    }
+
     const cookies = parseCookieHeader(req.headers.cookie);
     const rawToken = cookies[SESSION_COOKIE_NAME];
     if (rawToken) {

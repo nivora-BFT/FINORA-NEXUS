@@ -62,8 +62,12 @@ export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
             </thead>
             <tbody className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
               {holdings.map((holding) => {
-                const pnlPos = holding.unrealizedPnl > 0;
-                const pnlNeg = holding.unrealizedPnl < 0;
+                const isUnavailable =
+                  holding.currentValue === null ||
+                  holding.unrealizedPnl === null ||
+                  holding.unrealizedPnlPct === null;
+                const pnlPos = !isUnavailable && holding.unrealizedPnl! > 0;
+                const pnlNeg = !isUnavailable && holding.unrealizedPnl! < 0;
                 const sign = pnlPos ? "+" : "";
                 return (
                   <tr key={holding.id} className="text-xs">
@@ -97,7 +101,13 @@ export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
                       ₹{holding.avgCostPrice.toLocaleString("en-IN")}
                     </td>
                     <td className="py-3 px-2 text-right font-bold">
-                      {formatInrCompact(holding.currentValue)}
+                      {holding.currentValue !== null ? (
+                        formatInrCompact(holding.currentValue)
+                      ) : (
+                        <span className="text-[11px] text-amber-300">
+                          {holding.valuationStatus === "RESTRICTED" ? "Restricted" : "Unavailable"}
+                        </span>
+                      )}
                     </td>
                     <td
                       className={`py-3 pl-2 text-right font-semibold ${
@@ -108,14 +118,22 @@ export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
                             : ""
                       }`}
                     >
-                      <div>
-                        {sign}
-                        {holding.unrealizedPnlPct.toFixed(2)}%
-                      </div>
-                      <div className="text-[10px] opacity-80">
-                        {sign}
-                        {formatInrCompact(holding.unrealizedPnl)}
-                      </div>
+                      {isUnavailable ? (
+                        <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          Unavailable
+                        </span>
+                      ) : (
+                        <>
+                          <div>
+                            {sign}
+                            {holding.unrealizedPnlPct!.toFixed(2)}%
+                          </div>
+                          <div className="text-[10px] opacity-80">
+                            {sign}
+                            {formatInrCompact(holding.unrealizedPnl!)}
+                          </div>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );

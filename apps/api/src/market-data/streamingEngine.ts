@@ -8,7 +8,11 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { instruments } from "../db/schema.js";
 import { getMarketDataOverview } from "./ingestionService.js";
-import { INDIAN_MARKET_COVERAGE_CATALOG } from "./providerRegistry.js";
+import {
+  INDIAN_MARKET_COVERAGE_CATALOG,
+  INVESTIGATED_PROVIDERS,
+} from "./providerRegistry.js";
+import { defaultPolicyGuard } from "./policyGuard.js";
 
 export interface StreamSubscriber {
   id: string;
@@ -93,6 +97,52 @@ export class MarketDataStreamEngine {
       };
     }
 
+    const providerMeta = INVESTIGATED_PROVIDERS.find(
+      (p) => p.code.toUpperCase() === raw.providerId.trim().toUpperCase(),
+    );
+    if (!providerMeta) {
+      return {
+        ...raw,
+        receiveTimestamp,
+        dataFreshness: "UNAVAILABLE",
+        validationStatus: "REJECTED_INVALID",
+      };
+    }
+
+    // Reject tick-type mismatches (e.g., AMFI DAILY_NAV cannot be ingested as LIVE_TICK)
+    if (raw.dataType === "LIVE_TICK" && providerMeta.latencyType !== "REAL_TIME") {
+      return {
+        ...raw,
+        receiveTimestamp,
+        dataFreshness: "UNAVAILABLE",
+        validationStatus: "REJECTED_INVALID",
+      };
+    }
+
+    // Reject explicit non-private feed classification for FREE_PERSONAL_ONLY providers
+    if (
+      providerMeta.eligibility === "FREE_PERSONAL_ONLY" &&
+      options.isPrivateBrokerFeed === false
+    ) {
+      return {
+        ...raw,
+        receiveTimestamp,
+        dataFreshness: "UNAVAILABLE",
+        validationStatus: "REJECTED_INVALID",
+      };
+    }
+
+    const scope = providerMeta.code === "AMFI" ? "MUTUAL_FUND" : "*";
+    const displayAuth = defaultPolicyGuard.authorizeDisplay(providerMeta.code, scope);
+    if (!displayAuth.permitted) {
+      return {
+        ...raw,
+        receiveTimestamp,
+        dataFreshness: "UNAVAILABLE",
+        validationStatus: "REJECTED_INVALID",
+      };
+    }
+
     const srcMs = Date.parse(raw.sourceTimestamp);
     if (Number.isNaN(srcMs)) {
       return {
@@ -127,23 +177,40 @@ export class MarketDataStreamEngine {
 
     const normalized: NormalizedMarketTick = {
       ...raw,
+      providerId: providerMeta.code,
       receiveTimestamp,
       dataFreshness: raw.dataType === "LIVE_TICK" ? "LIVE" : "FRESH",
       validationStatus: "VALID",
     };
 
+    const effectivePrivateFeed =
+      Boolean(options.isPrivateBrokerFeed) ||
+      providerMeta.eligibility === "FREE_PERSONAL_ONLY";
+
     this.latestTicks.set(key, normalized);
-    this.broadcastTick(normalized, Boolean(options.isPrivateBrokerFeed));
+    this.broadcastTick(normalized, effectivePrivateFeed);
     return normalized;
   }
 
   private broadcastTick(tick: NormalizedMarketTick, isPrivateBrokerFeed: boolean) {
+    const providerMeta = INVESTIGATED_PROVIDERS.find(
+      (p) => p.code.toUpperCase() === tick.providerId.trim().toUpperCase(),
+    );
+    if (!providerMeta) return;
+
+    const scope = providerMeta.code === "AMFI" ? "MUTUAL_FUND" : "*";
+    if (!defaultPolicyGuard.authorizeDisplay(providerMeta.code, scope).permitted) {
+      return;
+    }
+
+    const requiresPrivate =
+      isPrivateBrokerFeed || providerMeta.eligibility === "FREE_PERSONAL_ONLY";
     const payload = JSON.stringify({ type: "tick", data: tick });
     const sym = tick.symbol.toUpperCase();
 
     for (const sub of this.subscribers.values()) {
       if (sub.socket.readyState !== 1) continue;
-      if (isPrivateBrokerFeed && !sub.allowPrivateBrokerFeed) continue;
+      if (requiresPrivate && !sub.allowPrivateBrokerFeed) continue;
       if (sub.subscribedSymbols.size > 0 && !sub.subscribedSymbols.has(sym)) continue;
       sub.socket.send(payload);
     }
@@ -178,6 +245,7 @@ export const streamEngine = new MarketDataStreamEngine();
 
 export async function buildMarketWatchList(
   allowPrivateBrokerFeed = false,
+  allowPersonalAmfiDisplay = true,
 ): Promise<MarketWatchItem[]> {
   const [overview, dbInstruments] = await Promise.all([
     getMarketDataOverview(),
@@ -196,9 +264,10 @@ export async function buildMarketWatchList(
       ? streamEngine.getTickWithFreshness(inst.symbol)
       : null;
 
+    const amfiPermitted = Boolean(inst.amfiSchemeCode) && allowPersonalAmfiDisplay;
     const freshnessUpper = (
       liveTick?.dataFreshness ??
-      md?.freshness ??
+      (amfiPermitted ? md?.freshness : undefined) ??
       "UNAVAILABLE"
     ).toUpperCase() as DataFreshnessStatus;
 
@@ -209,7 +278,7 @@ export async function buildMarketWatchList(
       exchange: inst.exchange,
       assetClass: inst.assetClass,
       category: inst.assetClass === "mutual_fund" ? "Mutual Fund" : inst.assetClass.toUpperCase(),
-      ltp: liveTick?.ltp ?? md?.verifiedPrice ?? null,
+      ltp: liveTick?.ltp ?? (amfiPermitted ? md?.verifiedPrice ?? null : null),
       previousClose: liveTick?.previousClose ?? null,
       changePct:
         liveTick?.ltp && liveTick.previousClose
@@ -218,17 +287,18 @@ export async function buildMarketWatchList(
             )
           : null,
       volume: liveTick?.volume ?? null,
-      providerCode: liveTick?.providerId ?? md?.providerCode ?? null,
+      providerCode: liveTick?.providerId ?? (amfiPermitted ? md?.providerCode ?? null : null),
       eligibility: inst.amfiSchemeCode ? "FREE_EOD" : "UNSUPPORTED",
       dataType:
         liveTick?.dataType ??
-        md?.priceType ??
-        (inst.amfiSchemeCode ? "DAILY_NAV" : null),
+        (amfiPermitted ? md?.priceType ?? "DAILY_NAV" : null),
       freshness: freshnessUpper,
-      sourceTimestamp: liveTick?.sourceTimestamp ?? md?.priceDate ?? null,
-      receiveTimestamp: liveTick?.receiveTimestamp ?? md?.receivedAt ?? null,
+      sourceTimestamp: liveTick?.sourceTimestamp ?? (amfiPermitted ? md?.priceDate ?? null : null),
+      receiveTimestamp: liveTick?.receiveTimestamp ?? (amfiPermitted ? md?.receivedAt ?? null : null),
       delayNote: inst.amfiSchemeCode
-        ? "AMFI Daily NAV (personal/non-commercial use only; not intraday live)."
+        ? allowPersonalAmfiDisplay
+          ? "AMFI Daily NAV (personal/non-commercial use only; not intraday live)."
+          : "UNAVAILABLE IN PUBLIC MODE — AMFI personal/non-commercial clearance only."
         : "LIVE DATA UNAVAILABLE — illustrative reference price only.",
     });
   }

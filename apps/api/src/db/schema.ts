@@ -18,6 +18,7 @@ export const investors = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     email: varchar("email", { length: 255 }).notNull(),
+    firebaseUid: varchar("firebase_uid", { length: 128 }),
     fullName: varchar("full_name", { length: 160 }).notNull(),
     passwordHash: text("password_hash"),
     role: varchar("role", { length: 24 }).notNull().default("investor"),
@@ -26,7 +27,10 @@ export const investors = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("investors_email_uidx").on(table.email)],
+  (table) => [
+    uniqueIndex("investors_email_uidx").on(table.email),
+    uniqueIndex("investors_firebase_uid_uidx").on(table.firebaseUid),
+  ],
 );
 
 // 2. Portfolios
@@ -130,6 +134,11 @@ export const financialGoals = pgTable(
     targetAmount: numeric("target_amount", { precision: 18, scale: 2 }).notNull(),
     currentAmount: numeric("current_amount", { precision: 18, scale: 2 }).notNull().default("0.00"),
     targetDate: date("target_date").notNull(),
+    priority: varchar("priority", { length: 16 }).notNull().default("medium"),
+    monthlyContribution: numeric("monthly_contribution", { precision: 14, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    notes: text("notes"),
     status: varchar("status", { length: 24 }).notNull().default("active"),
     isIllustrative: boolean("is_illustrative").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -210,10 +219,17 @@ export const portfolioActivity = pgTable(
     title: varchar("title", { length: 160 }).notNull(),
     description: text("description").notNull(),
     metadata: jsonb("metadata"),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }),
     isIllustrative: boolean("is_illustrative").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("activity_portfolio_created_idx").on(table.portfolioId, table.createdAt)],
+  (table) => [
+    index("activity_portfolio_created_idx").on(table.portfolioId, table.createdAt),
+    uniqueIndex("activity_portfolio_idempotency_uidx").on(
+      table.portfolioId,
+      table.idempotencyKey,
+    ),
+  ],
 );
 
 // ── Phase 2C: Market Data Foundation Tables ──
@@ -231,6 +247,14 @@ export const marketDataProviders = pgTable(
     commercialPermitted: boolean("commercial_permitted").notNull().default(false),
     licenseNotes: text("license_notes").notNull(),
     isEnabled: boolean("is_enabled").notNull().default(true),
+    delayClassification: varchar("delay_classification", { length: 32 })
+      .notNull()
+      .default("UNSPECIFIED"),
+    attributionText: text("attribution_text"),
+    lastHealthStatus: varchar("last_health_status", { length: 24 })
+      .notNull()
+      .default("UNKNOWN"),
+    lastHealthCheckedAt: timestamp("last_health_checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex("providers_code_uidx").on(table.code)],
@@ -531,7 +555,7 @@ export const agentProposals = pgTable(
     portfolioId: uuid("portfolio_id")
       .notNull()
       .references(() => portfolios.id, { onDelete: "restrict" }),
-    status: varchar("status", { length: 24 }).notNull().default("PROPOSED"), // PROPOSED | EXECUTED | REJECTED | BLOCKED
+    status: varchar("status", { length: 24 }).notNull().default("PENDING_APPROVAL"), // PENDING_APPROVAL | APPROVED | EXECUTING | EXECUTED | REJECTED | CANCELLED | EXPIRED | FAILED | BLOCKED
     proposedOrders: jsonb("proposed_orders")
       .$type<
         {
@@ -551,6 +575,22 @@ export const agentProposals = pgTable(
       .default([]),
     explanation: text("explanation").notNull(),
     reconciliationSummary: text("reconciliation_summary"),
+    metadata: jsonb("metadata")
+      .$type<{
+        expiresAt?: string;
+        approvedAt?: string | null;
+        executedAt?: string | null;
+        rejectionReason?: string | null;
+        cancellationReason?: string | null;
+        cashRequiredInr?: number;
+        riskImpact?: string;
+        goalImpact?: string | null;
+        provenanceSummary?: string;
+        assumptions?: string[];
+        lifecycleHistory?: { status: string; at: string; note?: string }[];
+      }>()
+      .notNull()
+      .default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -634,4 +674,34 @@ export const securityAuditLogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("sec_audit_investor_created_idx").on(table.investorId, table.createdAt)],
+);
+
+// ── Stage MF-1: Six-Part Data Entitlement Records ──
+
+export const dataEntitlementRecords = pgTable(
+  "data_entitlement_records",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    providerId: uuid("provider_id").references(() => marketDataProviders.id, {
+      onDelete: "restrict",
+    }),
+    providerCode: varchar("provider_code", { length: 32 }).notNull(),
+    instrumentScope: varchar("instrument_scope", { length: 48 }).notNull().default("*"),
+    usageCategory: varchar("usage_category", { length: 48 }).notNull(),
+    status: varchar("status", { length: 16 }).notNull().default("UNKNOWN"), // ALLOWED | DENIED | UNKNOWN
+    termsReference: text("terms_reference").notNull(),
+    restrictionReason: text("restriction_reason").notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("entitlements_prov_scope_cat_uidx").on(
+      table.providerCode,
+      table.instrumentScope,
+      table.usageCategory,
+    ),
+    index("entitlements_provider_code_idx").on(table.providerCode),
+  ],
 );

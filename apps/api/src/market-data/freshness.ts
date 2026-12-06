@@ -34,7 +34,7 @@ export function evaluateFreshness(params: {
   if (Number.isNaN(priceMs) || Number.isNaN(todayMs)) return "unavailable";
 
   const ageDays = Math.round((todayMs - priceMs) / (24 * 60 * 60 * 1000));
-  if (ageDays < 0) return "fresh";
+  if (ageDays < 0) return "unavailable";
 
   const isWeekend = istDay === 0 || istDay === 6;
   if (isWeekend && ageDays <= 3) {

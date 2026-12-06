@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { fetchAuthMe, fetchMarketWatch } from "../lib/api";
+import { fetchMarketWatch } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { Sidebar } from "./Sidebar";
 import { FinoraBrandLogo } from "./FinoraBrandLogo";
 import { NivoraEndorsement } from "./NivoraEndorsement";
 import { ThemeToggle } from "./ThemeToggle";
 
 const ROUTE_META: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Wealth Dashboard", subtitle: "Finora Multi-Asset Command Center" },
+  "/dashboard": { title: "Wealth Dashboard", subtitle: "Finora Multi-Asset Command Center" },
   "/portfolio": { title: "Portfolio & Holdings", subtitle: "Positions, allocation & unrealized P&L" },
   "/market-watch": { title: "Market Watch", subtitle: "Tracked NSE equities, ETFs & mutual funds" },
   "/paper-trading": { title: "Paper Trading", subtitle: "Simulated INR order execution" },
@@ -34,7 +35,9 @@ export function Layout({ children }: { children: ReactNode }) {
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [marketOpen, setMarketOpen] = useState<boolean | null>(null);
-  const [userLabel, setUserLabel] = useState("Paper Investor");
+  const { investor, backendStatus, backendError, refreshAuth, signOut } = useAuth();
+  const userLabel =
+    investor?.fullName || (investor?.email ? investor.email.split("@")[0] : "Investor");
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -60,6 +63,10 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [meta.title]);
 
   useEffect(() => {
+    if (backendStatus !== "online") {
+      setMarketOpen(null);
+      return;
+    }
     let cancelled = false;
     void fetchMarketWatch()
       .then((res) => {
@@ -68,21 +75,10 @@ export function Layout({ children }: { children: ReactNode }) {
       .catch(() => {
         if (!cancelled) setMarketOpen(null);
       });
-    void fetchAuthMe()
-      .then((me) => {
-        if (!cancelled && me?.investor?.fullName) {
-          setUserLabel(me.investor.fullName);
-        } else if (!cancelled && me?.investor?.email) {
-          setUserLabel(me.investor.email.split("@")[0]);
-        }
-      })
-      .catch(() => {
-        // Keep Paper Investor default
-      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [backendStatus]);
 
   function handleSearch(e: FormEvent) {
     e.preventDefault();
@@ -227,6 +223,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 </span>
                 <span className="max-w-[110px] truncate">{userLabel}</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                title="Sign out of FINORA"
+                className="rounded-xl px-2.5 py-1.5 border text-[11px] font-semibold transition-colors hover:border-rose-400/60 hover:text-rose-300"
+                style={{
+                  background: "var(--bg-surface-elevated)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Sign Out
+              </button>
             </div>
           </div>
           <div className="finora-data-line mt-2.5 -mb-3 opacity-75" />
@@ -234,6 +243,28 @@ export function Layout({ children }: { children: ReactNode }) {
 
         {/* Main Workspace */}
         <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-8 max-w-[1540px] w-full mx-auto">
+          {(backendStatus === "offline" || backendStatus === "unconfigured") && (
+            <div className="mb-5 rounded-2xl border border-[#F5B928]/40 bg-[#F5B928]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-[#FFD86B]">
+                  {backendStatus === "unconfigured"
+                    ? "Backend API Not Connected (Static Hosting Mode)"
+                    : "Backend API Currently Unreachable"}
+                </p>
+                <p className="text-[11px] text-[#E6EEF8]">
+                  {backendError ||
+                    "Portfolio, paper-trading, and market-watch data require a running FINORA Fastify API (configure VITE_API_URL or run locally)."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshAuth()}
+                className="rounded-xl px-3.5 py-1.5 text-xs font-semibold bg-[#F5B928]/20 text-[#FFD86B] border border-[#F5B928]/40 hover:bg-[#F5B928]/30 transition-colors self-start sm:self-auto flex-shrink-0"
+              >
+                Retry Connection
+              </button>
+            </div>
+          )}
           <div key={pathname} className="animate-fade-in">
             {children}
           </div>

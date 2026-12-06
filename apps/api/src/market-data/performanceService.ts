@@ -10,10 +10,14 @@ import {
 import { db } from "../db/index.js";
 import {
   instrumentPriceHistory,
+  instruments,
+  marketDataProviders,
   paperTransactions,
   portfolioValuationSnapshots,
 } from "../db/schema.js";
 import { resolvePortfolio } from "../services/portfolioService.js";
+import { defaultPolicyGuard } from "./policyGuard.js";
+import { resolveInstrumentScopeFromAssetClass } from "./candleCacheService.js";
 
 /**
  * Compute genuine historical portfolio valuation & risk metrics.
@@ -116,19 +120,65 @@ export async function getPortfolioPerformanceHistory(
   }
 
   const instIds = Array.from(new Set(txs.map((t) => t.instrumentId)));
-  const priceRows = await db
-    .select()
+  const rawPriceRows = await db
+    .select({
+      obs: instrumentPriceHistory,
+      providerCode: marketDataProviders.code,
+      assetClass: instruments.assetClass,
+    })
     .from(instrumentPriceHistory)
+    .innerJoin(
+      marketDataProviders,
+      eq(instrumentPriceHistory.providerId, marketDataProviders.id),
+    )
+    .innerJoin(
+      instruments,
+      eq(instrumentPriceHistory.instrumentId, instruments.id),
+    )
     .where(inArray(instrumentPriceHistory.instrumentId, instIds))
     .orderBy(asc(instrumentPriceHistory.priceDate));
 
-  // Group prices by date -> instrumentId -> price
-  const pricesByDate = new Map<string, Map<string, number>>();
-  for (const row of priceRows) {
-    if (!pricesByDate.has(row.priceDate)) {
-      pricesByDate.set(row.priceDate, new Map());
+  // Enforce analytics + display entitlements per observation BEFORE any calculation
+  const authorizedRows = rawPriceRows.filter((row) => {
+    try {
+      const scope = resolveInstrumentScopeFromAssetClass(row.assetClass);
+      const analyticsOk = defaultPolicyGuard.authorizeAnalytics(
+        row.providerCode,
+        scope,
+      ).permitted;
+      const displayOk = defaultPolicyGuard.authorizeDisplay(
+        row.providerCode,
+        scope,
+      ).permitted;
+      return analyticsOk && displayOk;
+    } catch {
+      return false;
     }
-    pricesByDate.get(row.priceDate)!.set(row.instrumentId, Number(row.price));
+  });
+
+  if (rawPriceRows.length > 0 && authorizedRows.length === 0) {
+    return {
+      hasVerifiedHistory: false,
+      reasonIfUnavailable:
+        "Verified price history is restricted under the current deployment mode and entitlements.",
+      series: [],
+      metrics: {
+        absoluteReturnPct: null,
+        timeWeightedReturnPct: null,
+        moneyWeightedXirrPct: null,
+        annualizedVolatilityPct: null,
+        maxDrawdownPct: null,
+      },
+    };
+  }
+
+  // Group authorized prices by date -> instrumentId -> price
+  const pricesByDate = new Map<string, Map<string, number>>();
+  for (const row of authorizedRows) {
+    if (!pricesByDate.has(row.obs.priceDate)) {
+      pricesByDate.set(row.obs.priceDate, new Map());
+    }
+    pricesByDate.get(row.obs.priceDate)!.set(row.obs.instrumentId, Number(row.obs.price));
   }
 
   const sortedDates = Array.from(pricesByDate.keys()).sort();
