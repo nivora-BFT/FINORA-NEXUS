@@ -49,7 +49,33 @@ export class ApiRequestError extends Error {
   }
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const RAW_API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function isLocalhostHost(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname.endsWith(".local")
+  );
+}
+
+function resolveApiBase(): string {
+  if (!RAW_API_BASE) return "";
+  if (typeof window !== "undefined" && !isLocalhostHost(window.location.hostname)) {
+    try {
+      const parsed = new URL(RAW_API_BASE);
+      if (isLocalhostHost(parsed.hostname)) {
+        return "";
+      }
+    } catch {
+      return RAW_API_BASE;
+    }
+  }
+  return RAW_API_BASE;
+}
+
+const API_BASE = resolveApiBase();
 
 export function getApiBaseUrl(): string {
   return API_BASE;
@@ -58,8 +84,7 @@ export function getApiBaseUrl(): string {
 export function isStaticHostingWithoutApi(): boolean {
   if (API_BASE) return false;
   if (typeof window === "undefined") return false;
-  const host = window.location.hostname;
-  return host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]" && !host.endsWith(".local");
+  return !isLocalhostHost(window.location.hostname);
 }
 
 let csrfTokenInMemory: string | null = null;

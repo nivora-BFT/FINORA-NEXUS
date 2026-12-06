@@ -2,13 +2,15 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { FinoraDeploymentMode } from "@finora/shared";
 
-// Load root .env if present (Node 24 built-in)
-const rootEnv = resolve(process.cwd(), "../../.env");
-const localEnv = resolve(process.cwd(), ".env");
-if (existsSync(localEnv)) {
-  process.loadEnvFile(localEnv);
-} else if (existsSync(rootEnv)) {
-  process.loadEnvFile(rootEnv);
+// Load root .env if present (Node 22.6+/24 built-in)
+if (typeof process.loadEnvFile === "function") {
+  const rootEnv = resolve(process.cwd(), "../../.env");
+  const localEnv = resolve(process.cwd(), ".env");
+  if (existsSync(localEnv)) {
+    process.loadEnvFile(localEnv);
+  } else if (existsSync(rootEnv)) {
+    process.loadEnvFile(rootEnv);
+  }
 }
 
 /**
@@ -28,7 +30,7 @@ export function parseFinoraMode(raw = process.env.FINORA_MODE): FinoraDeployment
 
 // ── Environment configuration ──
 export const env = {
-  port: parseInt(process.env.API_PORT || "3001", 10),
+  port: parseInt(process.env.PORT || process.env.API_PORT || "3001", 10),
   host: process.env.API_HOST || "0.0.0.0",
   databaseUrl:
     process.env.DATABASE_URL || "postgresql://finora:finora_dev@localhost:5432/finora_dev",

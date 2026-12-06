@@ -39,7 +39,7 @@ export async function buildApp(
     requireFirebaseConfigured?: boolean;
   } = {},
 ) {
-  const app = Fastify({ logger: options.logger ?? true });
+  const app = Fastify({ logger: options.logger ?? true, trustProxy: true });
 
   const allowedOriginsRaw = process.env.CORS_ORIGINS?.trim();
   const allowedOrigins = allowedOriginsRaw
@@ -51,8 +51,11 @@ export async function buildApp(
         "https://finoranexus.firebaseapp.com",
       ];
 
+  const enforceAllowlist =
+    process.env.NODE_ENV === "production" || env.finoraMode === "public";
+
   await app.register(cors, {
-    origin: process.env.NODE_ENV === "production" ? allowedOrigins : true,
+    origin: enforceAllowlist ? allowedOrigins : true,
     credentials: true,
   });
   await app.register(websocket);
@@ -140,8 +143,8 @@ export async function buildApp(
           });
         }
       }
-    } else if (process.env.NODE_ENV === "production") {
-      // Never trust arbitrary client identity headers in production
+    } else if (process.env.NODE_ENV === "production" || env.finoraMode === "public") {
+      // Never trust arbitrary client identity headers in production or public mode
       delete req.headers["x-investor-id"];
     }
   });

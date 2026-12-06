@@ -33,3 +33,7 @@ npm-debug.log*
 # Firebase local cache & project binding
 .firebase/
 .firebaserc
+
+# Neon local project link
+.neon
+.neon
